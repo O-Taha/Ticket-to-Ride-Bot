@@ -1,21 +1,28 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <assert.h>
+#include "ticketToRide.h"       // Handles servers and gameplay aspects
+                                // Specific to T2R
 
-#include "ticketToRide.h"        // Handles servers and gameplay aspects
-                                                    // Specific to T2R
+/* Macros */
+#define ASSERT(result) assert(result == ALL_GOOD); //
 
-#define ASSERT(result) assert(result == ALL_GOOD);
-
-// TODO: Pull ; Fix memory errors ; Adjacence Matrix ; Djikstra ; Arbre recouvrant minimum
+/* To-Do */
+// Fix memory errors ; Adjacence Matrix ; Djikstra ; Arbre recouvrant minimum
 // Compare point to numberOfRounds ratio
 
-/*Experiences*/
+/* Trial & Error */
 // sendMessage() BLOCKS CODE
+// To deallocate : check if not NULL first
+// To access a union field : access it just like any other fields (pretend union isn't there)
 
-/*Gameplay)*/ 
-//- int getMove(MoveData *moveData)
-//- int sendMove(unsigned int move, int* moveType
+/* Gameplay */ 
+// ResultCode getMove(MoveData* moveData, MoveResult* moveResult)   Waits for the opponent
+// ResultCode sendMove(MoveData* moveData, MoveResult* moveResult)
+    // MoveData filled with intended move 
+    // MoveResult filled with move consequences
+// Turn-based: Game resumes when the player sends the move
+        
 
 int main()
 {

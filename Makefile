@@ -1,23 +1,29 @@
-SRC= ticketToRide.c codingGameServer.c main.c
-OBJ= $(SRC:.c=.o)
-COMPILE = gcc -Wall -g -c $<
+SRC= ticketToRide.c clientAPI.c main.c
+OBJ= $(SRC:%.c=bin/%.o) 
+COMPILE = gcc -Wall -g -c $< -o $@
 
 all: T2RBot
 	mkdir -p bin/
-	mv *.o T2RBot bin/
+	mv T2RBot bin/
 
 T2RBot: $(OBJ)
 	gcc -Wall -g -o $@ $^
 
-%.o: %.c
+bin/%.o: %.c
 	$(COMPILE)
 
-.PHONY: clean mrproper run
+.PHONY: clean mrproper run pull
 
+pull:
+	git -C ../tickettorideapi pull
 run:
 	./bin/T2RBot
 clean:
 	rm -rf ./bin/*.o
-
 mrproper: clean
 	rm -rf ./bin/T2RBot
+help:
+	 @echo pull     : git -C ../tickettorideapi pull
+	 @echo run      : ./bin/T2RBot
+	 @echo clean    : rm -rf ./bin/*.o
+	 @echo mrproper : clean rm -rf ./bin/T2RBot

@@ -11,7 +11,9 @@
 #define UPDATEVISIBLECARD() vmoveData->drawCard = (vmatch->faceUpCards->card)[0];
 
 #define ME 0
+#define SELF match->players[ME]
 #define OPPS 1
+#define OPPONENT match->players[OPPS]
 
 #define MAXCARDS 50
 #define MAXOBJECTIVE 20
@@ -32,6 +34,7 @@
 // The only case we can draw 2 cards with one Locomotive is when it's drawn blind
 // 50 card max
 // 20 objective max
+// 2 objectives minimum when starting, 1 during the game
         
 extern DebugLevel DEBUG_LEVEL; // Tells the compiler a variable was defined elsewhere (DO NOT REDECLARE IT, WHICH HAPPENS OUTSIDE OF FUNCTIONS
                                 // SINCE ONLY DECLARATIONS/INITIALISATIONS ARE POSSIBLE OUTSIDE)
@@ -66,7 +69,7 @@ typedef struct {
     // Can't be filled for OPPS
     CardColor cardHand[9];  // Number of cards per color
     // Can't be filled for OPPS
-    Objective obj[3];       
+    Objective obj[MAXOBJECTIVE];       
 } Player;
 
 typedef struct {
@@ -161,20 +164,21 @@ void InitGameBoard(GameBoard* gameBoard, GameData* gameData) {
     gameBoard->roadArray = malloc((gameData->nbTracks) * sizeof(Road));
 
     for (int i = 0 ; i < gameData->nbTracks ; i++) {
-        ((gameBoard->roadArray)[i]).city1   = (gameData->trackData)[i];
-        ((gameBoard->roadArray)[i]).city2   = (gameData->trackData)[i + 1];
-        ((gameBoard->roadArray)[i]).len     = (gameData->trackData)[i + 2];
-        ((gameBoard->roadArray)[i]).color   = (gameData->trackData)[i + 3];
-        ((gameBoard->roadArray)[i]).color2  = (gameData->trackData)[i + 4];
+        int base = i * 5;
+        ((gameBoard->roadArray)[i]).city1   = (gameData->trackData)[base];
+        ((gameBoard->roadArray)[i]).city2   = (gameData->trackData)[base + 1];
+        ((gameBoard->roadArray)[i]).len     = (gameData->trackData)[base + 2];
+        ((gameBoard->roadArray)[i]).color   = (gameData->trackData)[base + 3];
+        ((gameBoard->roadArray)[i]).color2  = (gameData->trackData)[base + 4];
     }
 }
 
 void InitPlayer(Player* player) {
     player->wagonNb = 45;
-    player->cardNb  = 0;
+    player->cardNb  = 4;
     player->objNb   = 0;
     for (int i = 0 ; i < 9 ; i++) {player->cardHand[i] = 0;}
-    for (int i = 0 ; i < 3 ; i++) {
+    for (int i = 0 ; i < MAXOBJECTIVE ; i++) {
         player->obj[i].from = 0;
         player->obj[i].to = 0;
         player->obj[i].score = 0;
@@ -236,6 +240,94 @@ void dispMatch(Match* match) {
     dispPlayer(match->players[OPPS]);
 }
 
+void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
+    int* currPlayer = &(match->currPlayer);
+    Action playedAction = moveData->action;
+    switch(playedAction) {
+
+        case CLAIM_ROUTE:
+        break;
+        
+        case DRAW_BLIND_CARD:
+        break;
+            
+        case DRAW_CARD:
+        break;
+            
+        // case DRAW_OBJECTIVES:
+        // break;
+        
+        case CHOOSE_OBJECTIVES:
+            if (*currPlayer == ME) {
+                int initialObjNb = SELF->objNb;
+
+                for (int i = 0 ; i < 3 ; i++) { 
+                    if (moveData->chooseObjectives[i]) { // Choosen objectives are added
+                        SELF->obj[SELF->objNb] = moveResult->objectives[i];
+                        SELF->objNb++;
+                    }
+                }
+                if (initialObjNb == SELF->objNb) printf("ILLEGAL MOVE");
+            }
+        break;
+
+        default:
+            printf("Invalid Action?!");
+        break;
+        
+ 
+    }
+}
+
+void queryUserAction(MoveData* moveData, GameBoard* gameBoard, MoveResult* moveResult){
+    // Expected behaviour :
+    // Before every sendMove :
+        // Print query message
+    printf("Enter your next move, m'lady :\n");
+    Action action; 
+        // scanf the action
+    do {
+        printf("[Valid actions]:\nCLAIM_ROUTE = 1       \t   // Claim a route between two cities\nDRAW_BLIND_CARD       \t   // Draw a card from the deck\nDRAW_CARD             \t   // Draw a card from the visible cards\nDRAW_OBJECTIVES       \t   // Draw 3 objectives\nCHOOSE_OBJECTIVES = 5 \t   // Choose 1 to 3 objectives\n");
+        scanf("%d", (int*)&action);
+    } while ((action > 5) || (action < 1));
+    moveData->action = action;
+    switch (action) {
+        case 1:
+            printf("From which city?\n");
+            ClaimRouteMove claimRouteMove;
+            for (int i = 0 ; i < gameBoard->cityNb ; i++) {printf("(%d) - ", i); printCity(i); printf("\n");}
+            scanf("%d", &(claimRouteMove.from));
+            printf("To?\n");
+            scanf("%d", &(claimRouteMove.to));
+            printf("Which color?\n");
+            scanf("%d", (int*)&(claimRouteMove.color));
+            printf("How much locomotives?\n");
+            scanf("%d", &(claimRouteMove.nbLocomotives));
+            moveData->claimRoute = claimRouteMove;
+            break;
+
+        case 3:
+            printf("Which color?\n");
+            scanf("%d", (int*)&(moveData->drawCard));
+            break;
+
+        case 5:
+            printf("Which objective?\n");
+            for (int i = 0 ; i < gameBoard->cityNb ; i++) {printf("(%d) - ", i); printCity(i); printf("\n\n");}
+            int objectiveBool;
+            for (int i = 0 ; i < 3 ; i++) {
+                printf("Objective %d?\n", i+1);
+                printf("from (%d) to (%d) [%d points]\n> [1] or [0]?\n", moveResult->objectives[i].from, moveResult->objectives[i].to, moveResult->objectives[i].score);
+                scanf("%d", &objectiveBool);
+                moveData->chooseObjectives[i] = objectiveBool;
+            }
+            break;
+
+        default:
+            break;
+    }
+}
+
 
 int main() ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 {
@@ -260,15 +352,15 @@ int main() /////////////////////////////////////////////////////////////////////
     Player* me = malloc(sizeof(Player));
     Player* opps = malloc(sizeof(Player));
     Match* vmatch = malloc(sizeof(Match));
-    CurrState vcurrState = (vmatch->currPlayer == ME)? IPLAY : OPLAY;// Tells who plays and how (a card? an objective? once or twice?)
-    Action vaction;                                                  // Holds the action we'll send
+    //Action vaction;                           // Holds the action we'll send
     
     InitGameBoard(vgameBoard, vgameData);
     InitPlayer(me);
     InitPlayer(opps);
     initMatch(vmatch, vgameData, vgameBoard, me, opps);
-
+    
     dispMatch(vmatch);
+    CurrState vcurrState = (vmatch->currPlayer == ME)? IPLAY : OPLAY;// Tells who plays and how (a card? an objective? once or twice?)
     
     MoveData* vmoveData = malloc(sizeof(MoveData));
     MoveResult* vmoveResult = malloc(sizeof(MoveResult));
@@ -279,6 +371,7 @@ int main() /////////////////////////////////////////////////////////////////////
     printf("\nDID YOU RECOMPILE BEFORE DEBUG? (1/0)\n\n");
     int recompiled;
     scanf("%d", &recompiled);
+
     if (recompiled) {
     /*==========================================*/
     /*=============== Game Start ===============*/
@@ -289,6 +382,7 @@ int main() /////////////////////////////////////////////////////////////////////
                 vmoveData->action = DRAW_OBJECTIVES; 
                 sendMove(vmoveData,vmoveResult);
                 ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
+                updateMatch(vmatch, vmoveData, vmoveResult);
 
                 vmoveData->action = CHOOSE_OBJECTIVES; 
                 vmoveData->chooseObjectives[0] = false;
@@ -296,6 +390,8 @@ int main() /////////////////////////////////////////////////////////////////////
                 vmoveData->chooseObjectives[2] = true;
                 sendMove(vmoveData,vmoveResult);
                 ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
+                updateMatch(vmatch, vmoveData, vmoveResult);
+
                 break;
             case(OPPS):
                 getMove(vmoveData, vmoveResult);
@@ -312,51 +408,58 @@ int main() /////////////////////////////////////////////////////////////////////
     /*=========================================*/
     /*=============== Game Loop ===============*/
     /*=========================================*/
-    //todo : update totalCardNb in computenextplayer (and change func name), fix currState when card is LOCO, change vmoveData->drawCard = (vboardState->card)[0] to vcard = (vboardState->card)[0]; vmoveData->drawCard = vcard;, free result messages
+    //TODO : fix currState when card is LOCO, change vmoveData->drawCard = (vboardState->card)[0] to vcard = (vboardState->card)[0]; vmoveData->drawCard = vcard;, free result messages
     while ((vmoveResult->state == NORMAL_MOVE) && (nmax < 100)) {
         SERVERASSERT(printBoard())
 
         /*=================================================*/
         /*=============== Action processing ===============*/
         /*=================================================*/
-        switch(totalCardNb) {
-            case 0:
-                vaction = DRAW_CARD;
-                vmoveData->drawCard = ((vmatch->faceUpCards)->card)[0];
-                break;
-            default:
-                vaction = DRAW_BLIND_CARD;
-                break;
-        }
-        vmoveData->action = vaction;
+        // switch(totalCardNb) {
+        //     case 0:
+        //         vaction = DRAW_CARD;
+        //         vmoveData->drawCard = ((vmatch->faceUpCards)->card)[0];
+        //         break;
+        //     default:
+        //         vaction = DRAW_BLIND_CARD;
+        //         break;
+        // }
+        // vmoveData->action = vaction;
 
         /*=================================================*/
         /*=============== Action exchanging ===============*/
         /*=================================================*/
         switch(vmatch->currPlayer) {
             case(ME):
-                sendMove(vmoveData,vmoveResult);
-                ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
-                UPDATEVISIBLECARD()
                 getBoardState((vmatch->faceUpCards));
-                
+                queryUserAction(vmoveData, vgameBoard, vmoveResult);
                 sendMove(vmoveData,vmoveResult);
-                UPDATEVISIBLECARD()
                 ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
-                getBoardState( (vmatch->faceUpCards));
+                updateMatch(vmatch, vmoveData, vmoveResult);
+                UPDATEVISIBLECARD()
+                if ((vcurrState == 2) || (vcurrState == 4)) {
+                    queryUserAction(vmoveData, vgameBoard, vmoveResult);
+                    sendMove(vmoveData,vmoveResult);
+                    UPDATEVISIBLECARD()
+                    ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
+                    updateMatch(vmatch, vmoveData, vmoveResult);
+                    getBoardState( (vmatch->faceUpCards));
+                }
                 break;
+
             case(OPPS):
                 getMove(vmoveData,vmoveResult);
                 //UPDATEVISIBLECARD()
                 getBoardState((vmatch->faceUpCards));
                 ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
+                updateMatch(vmatch, vmoveData, vmoveResult);
                 if ((vcurrState == 3) || (vcurrState == 5)) {
                     getMove(vmoveData,vmoveResult);
                     //UPDATEVISIBLECARD()
                     getBoardState((vmatch->faceUpCards));
                     ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
+                    updateMatch(vmatch, vmoveData, vmoveResult);
                 }
-                //getBoardState( vboardState);
                 break;
             default:
                 printf("Invalid current player!");

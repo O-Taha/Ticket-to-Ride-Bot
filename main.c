@@ -340,11 +340,11 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
     }
 }
 
-// void addCard(Player* player, ) {
-//     int cardNb
-//     CardColor cardHand[9];  // Number of cards per color
-
-// }
+void addRemoveCard(Player* player, CardColor color, bool remove) {
+    int incr = (remove)? -1 : 1;
+    (player->cardNb) += incr;
+    (player->cardHand[color - 1]) += incr;
+}
 
 int main() ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 {
@@ -393,7 +393,7 @@ int main() /////////////////////////////////////////////////////////////////////
     
     MoveData* vmoveData = malloc(sizeof(MoveData));
     MoveResult* vmoveResult = malloc(sizeof(MoveResult));
-    
+
     uint8_t totalCardNb = 110;
     uint8_t nmax = 0;                                   // To avoid infinite loops and reach quitGame()
     

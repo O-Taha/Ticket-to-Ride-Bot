@@ -1,13 +1,13 @@
 SRC= ticketToRide.c clientAPI.c main.c
 OBJ= $(SRC:%.c=bin/%.o) 
-COMPILE = gcc -Wall -g -c $< -o $@
+COMPILE = gcc -Wall -Og -g -c $< -o $@
 
 all: T2RBot
 	mkdir -p bin/
 	mv T2RBot bin/
 
 T2RBot: $(OBJ)
-	gcc -Wall -g -o $@ $^
+	gcc -Wall -Og -g -o $@ $^
 
 bin/%.o: %.c
 	$(COMPILE)

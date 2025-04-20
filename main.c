@@ -9,6 +9,12 @@
 #define SERVERASSERT(result) assert(result == ALL_GOOD);
 #define FREE(ptr) if (ptr) free(ptr);
 #define UPDATEVISIBLECARD() vmoveData->drawCard = (vmatch->faceUpCards->card)[0];
+//https://stackoverflow.com/questions/7271939/warning-ignoring-return-value-of-scanf-declared-with-attribute-warn-unused-r
+#define SCANF(t) if (scanf("%d", (int*)&t) == 1) {\
+                    printf(" [>> %d]\n", t);\
+                } else {\
+                    printf("Failed to read.\n");\
+                }\
 
 #define ME 0
 #define SELF match->players[ME]
@@ -35,6 +41,7 @@
 // 50 card max
 // 20 objective max
 // 2 objectives minimum when starting, 1 during the game
+// ACCESSING A UNION FIELD THROUGH A MACRO WILL OBVIOUSLY F* UP YOUR VALUES
         
 extern DebugLevel DEBUG_LEVEL; // Tells the compiler a variable was defined elsewhere (DO NOT REDECLARE IT, WHICH HAPPENS OUTSIDE OF FUNCTIONS
                                 // SINCE ONLY DECLARATIONS/INITIALISATIONS ARE POSSIBLE OUTSIDE)
@@ -209,7 +216,7 @@ void dispPlayer(Player* player) {
     }
     printf("- Hand:\n");
     for (int i = 1 ; i <= 9 ; i++) {  // From PURPLE to LOCOMOTIVE
-        printf("  - Color %d: %d\n", i, player->cardHand[i - 1]);
+        printf("  - Color %d: %d\t", i, player->cardHand[i - 1]);
     }
     printf("\n");
 }
@@ -236,7 +243,7 @@ void dispMatch(Match* match) {
     printf("\n== Me ==\n");
     dispPlayer(match->players[ME]);
 
-    printf("-- Opponent Player --\n");
+    printf("== Opponent Player ==\n");
     dispPlayer(match->players[OPPS]);
 }
 
@@ -254,13 +261,12 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
         case DRAW_CARD:
         break;
             
-        // case DRAW_OBJECTIVES:
-        // break;
+        case DRAW_OBJECTIVES:
+        break;
         
         case CHOOSE_OBJECTIVES:
             if (*currPlayer == ME) {
                 int initialObjNb = SELF->objNb;
-
                 for (int i = 0 ; i < 3 ; i++) { 
                     if (moveData->chooseObjectives[i]) { // Choosen objectives are added
                         SELF->obj[SELF->objNb] = moveResult->objectives[i];
@@ -279,36 +285,37 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
     }
 }
 
-void queryUserAction(MoveData* moveData, GameBoard* gameBoard, MoveResult* moveResult){
+void queryUserAction(MoveData* moveData, GameBoard* gameBoard, MoveResult* moveResult) {
     // Expected behaviour :
     // Before every sendMove :
-        // Print query message
+    // Print query message
     printf("Enter your next move, m'lady :\n");
     Action action; 
         // scanf the action
     do {
         printf("[Valid actions]:\nCLAIM_ROUTE = 1       \t   // Claim a route between two cities\nDRAW_BLIND_CARD       \t   // Draw a card from the deck\nDRAW_CARD             \t   // Draw a card from the visible cards\nDRAW_OBJECTIVES       \t   // Draw 3 objectives\nCHOOSE_OBJECTIVES = 5 \t   // Choose 1 to 3 objectives\n");
-        scanf("%d", (int*)&action);
+        SCANF(action)
     } while ((action > 5) || (action < 1));
     moveData->action = action;
+
     switch (action) {
         case 1:
             printf("From which city?\n");
             ClaimRouteMove claimRouteMove;
             for (int i = 0 ; i < gameBoard->cityNb ; i++) {printf("(%d) - ", i); printCity(i); printf("\n");}
-            scanf("%d", &(claimRouteMove.from));
+            SCANF(claimRouteMove.from)
             printf("To?\n");
-            scanf("%d", &(claimRouteMove.to));
+            SCANF(claimRouteMove.to)
             printf("Which color?\n");
-            scanf("%d", (int*)&(claimRouteMove.color));
+            SCANF(claimRouteMove.color)
             printf("How much locomotives?\n");
-            scanf("%d", &(claimRouteMove.nbLocomotives));
+            SCANF(claimRouteMove.nbLocomotives)
             moveData->claimRoute = claimRouteMove;
             break;
 
         case 3:
             printf("Which color?\n");
-            scanf("%d", (int*)&(moveData->drawCard));
+            SCANF(moveData->drawCard)
             break;
 
         case 5:
@@ -318,8 +325,8 @@ void queryUserAction(MoveData* moveData, GameBoard* gameBoard, MoveResult* moveR
             for (int i = 0 ; i < 3 ; i++) {
                 printf("Objective %d?\n", i+1);
                 printf("from (%d) to (%d) [%d points]\n> [1] or [0]?\n", moveResult->objectives[i].from, moveResult->objectives[i].to, moveResult->objectives[i].score);
-                scanf("%d", &objectiveBool);
-                moveData->chooseObjectives[i] = objectiveBool;
+                SCANF(objectiveBool)
+                moveData->chooseObjectives[i] = (objectiveBool != 0);
             }
             break;
 
@@ -328,26 +335,36 @@ void queryUserAction(MoveData* moveData, GameBoard* gameBoard, MoveResult* moveR
     }
 }
 
-
 int main() ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 {
     DEBUG_LEVEL = INTERN_DEBUG; // Needs to be in a function 
-    // (Only declarations are possible outside functions; and extern vars are already initialised)
+    // (Only declarations are possible outside functions; and extern vars are already declared/initialised)
     
-    /*====================================================*/
-    /*=============== Connection to Server ===============*/
-    /*====================================================*/
+    /*
+
+▄▖          ▗ ▘      ▗     ▄▖          
+▌ ▛▌▛▌▛▌█▌▛▘▜▘▌▛▌▛▌  ▜▘▛▌  ▚ █▌▛▘▌▌█▌▛▘
+▙▖▙▌▌▌▌▌▙▖▙▖▐▖▌▙▌▌▌  ▐▖▙▌  ▄▌▙▖▌ ▚▘▙▖▌ 
+                                       
+
+*/
     char vgameSettings[100] = "TRAINING PLAY_RANDOM timeout=1000 seed=101 map=small"; 
     GameData* vgameData = malloc(sizeof(GameData));
     
-    SERVERASSERT(connectToCGS("82.29.170.160", 15001, "Testing"))//https://cgs.valentin-lelievre.com/
+    SERVERASSERT(connectToCGS("82.29.170.160", 15001, "Test"))//https://cgs.valentin-lelievre.com/
     //Tactical All-Aboard Handling Algorithm (TAHA)
     SERVERASSERT(sendGameSettings(vgameSettings, vgameData))
     printf("\nSeed : %d\n", vgameData->gameSeed);
     
-    /*===============================================*/
-    /*=============== Local variables ===============*/
-    /*===============================================*/
+    /*
+
+▖       ▜         ▘  ▌ ▜     
+▌ ▛▌▛▘▀▌▐   ▌▌▀▌▛▘▌▀▌▛▌▐ █▌▛▘
+▙▖▙▌▙▖█▌▐▖  ▚▘█▌▌ ▌█▌▙▌▐▖▙▖▄▌
+                             
+
+*/
+
     GameBoard* vgameBoard = malloc(sizeof(GameBoard));
     Player* me = malloc(sizeof(Player));
     Player* opps = malloc(sizeof(Player));
@@ -370,27 +387,33 @@ int main() /////////////////////////////////////////////////////////////////////
     
     printf("\nDID YOU RECOMPILE BEFORE DEBUG? (1/0)\n\n");
     int recompiled;
-    scanf("%d", &recompiled);
+    SCANF(recompiled);
 
     if (recompiled) {
-    /*==========================================*/
-    /*=============== Game Start ===============*/
-    /*==========================================*/
+    /*
+
+▄▖         ▄▖▗     ▗ 
+▌ ▀▌▛▛▌█▌  ▚ ▜▘▀▌▛▘▜▘
+▙▌█▌▌▌▌▙▖  ▄▌▐▖█▌▌ ▐▖
+                     
+
+*/
+
     for (int i = 0 ; i < 2 ; i++) {
         switch(vmatch->currPlayer) {
             case(ME):
                 vmoveData->action = DRAW_OBJECTIVES; 
                 sendMove(vmoveData,vmoveResult);
-                ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                 updateMatch(vmatch, vmoveData, vmoveResult);
+                ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
 
                 vmoveData->action = CHOOSE_OBJECTIVES; 
                 vmoveData->chooseObjectives[0] = false;
                 vmoveData->chooseObjectives[1] = true;
                 vmoveData->chooseObjectives[2] = true;
                 sendMove(vmoveData,vmoveResult);
-                ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                 updateMatch(vmatch, vmoveData, vmoveResult);
+                ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
 
                 break;
             case(OPPS):
@@ -405,16 +428,27 @@ int main() /////////////////////////////////////////////////////////////////////
         }
     }
 
-    /*=========================================*/
-    /*=============== Game Loop ===============*/
-    /*=========================================*/
+    /*
+
+▄▖         ▖       
+▌ ▀▌▛▛▌█▌  ▌ ▛▌▛▌▛▌
+▙▌█▌▌▌▌▙▖  ▙▖▙▌▙▌▙▌
+                 ▌ 
+
+*/
     //TODO : fix currState when card is LOCO, change vmoveData->drawCard = (vboardState->card)[0] to vcard = (vboardState->card)[0]; vmoveData->drawCard = vcard;, free result messages
     while ((vmoveResult->state == NORMAL_MOVE) && (nmax < 100)) {
         SERVERASSERT(printBoard())
 
-        /*=================================================*/
-        /*=============== Action processing ===============*/
-        /*=================================================*/
+        /*
+
+▄▖  ▗ ▘                    ▘    
+▌▌▛▘▜▘▌▛▌▛▌  ▛▌▛▘▛▌▛▘█▌▛▘▛▘▌▛▌▛▌
+▛▌▙▖▐▖▌▙▌▌▌  ▙▌▌ ▙▌▙▖▙▖▄▌▄▌▌▌▌▙▌
+             ▌                ▄▌
+
+*/
+
         // switch(totalCardNb) {
         //     case 0:
         //         vaction = DRAW_CARD;
@@ -426,24 +460,31 @@ int main() /////////////////////////////////////////////////////////////////////
         // }
         // vmoveData->action = vaction;
 
-        /*=================================================*/
-        /*=============== Action exchanging ===============*/
-        /*=================================================*/
+        /*
+
+▄▖  ▗ ▘            ▌       ▘    
+▌▌▛▘▜▘▌▛▌▛▌  █▌▚▘▛▘▛▌▀▌▛▌▛▌▌▛▌▛▌
+▛▌▙▖▐▖▌▙▌▌▌  ▙▖▞▖▙▖▌▌█▌▌▌▙▌▌▌▌▙▌
+                         ▄▌   ▄▌
+
+*/
         switch(vmatch->currPlayer) {
             case(ME):
                 getBoardState((vmatch->faceUpCards));
                 queryUserAction(vmoveData, vgameBoard, vmoveResult);
                 sendMove(vmoveData,vmoveResult);
-                ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                 updateMatch(vmatch, vmoveData, vmoveResult);
-                UPDATEVISIBLECARD()
+                ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
+                //UPDATEVISIBLECARD()
                 if ((vcurrState == 2) || (vcurrState == 4)) {
                     queryUserAction(vmoveData, vgameBoard, vmoveResult);
+                    dispPlayer(me);
                     sendMove(vmoveData,vmoveResult);
-                    UPDATEVISIBLECARD()
-                    ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                     updateMatch(vmatch, vmoveData, vmoveResult);
+                    dispPlayer(me);
+                    ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                     getBoardState( (vmatch->faceUpCards));
+                    //UPDATEVISIBLECARD()
                 }
                 break;
 
@@ -451,14 +492,14 @@ int main() /////////////////////////////////////////////////////////////////////
                 getMove(vmoveData,vmoveResult);
                 //UPDATEVISIBLECARD()
                 getBoardState((vmatch->faceUpCards));
-                ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                 updateMatch(vmatch, vmoveData, vmoveResult);
+                ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                 if ((vcurrState == 3) || (vcurrState == 5)) {
                     getMove(vmoveData,vmoveResult);
                     //UPDATEVISIBLECARD()
                     getBoardState((vmatch->faceUpCards));
-                    ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                     updateMatch(vmatch, vmoveData, vmoveResult);
+                    ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                 }
                 break;
             default:

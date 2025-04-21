@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <assert.h>
 #include <stdint.h>
+#include "clientAPI.h"
 #include "ticketToRide.h"       // Handles servers and gameplay aspects
                                 // Specific to T2R
 
@@ -74,11 +75,12 @@ typedef struct {
 } GameBoard;
 
 typedef struct {
+    int is;
     int wagonNb;
     int cardNb;
     int objNb;
-    // Can't be filled for OPPS (Garbage data)
-    CardColor cardHand[9];  // Number of cards per color
+    // Can't be filled for OPPS (Garbage data) ; index = color
+    CardColor cardHand[9];
     // Can't be filled for OPPS (Garbage data)
     Objective obj[MAXOBJECTIVE];       
 } Player;
@@ -185,12 +187,13 @@ void InitGameBoard(GameBoard* gameBoard, GameData* gameData) {
     }
 }
 
-void InitPlayer(Player* player, GameData* gameData) {
+void InitPlayer(Player* player, int is, GameData* gameData) {
+    player->is      = is;
     player->wagonNb = 45;
     player->cardNb  = 4;
     player->objNb   = 0;
     for (int i = 0 ; i < 9 ; i++) {player->cardHand[i] = 0;}
-    for (int i = 0 ; i < 4 ; i++) {player->cardHand[(gameData->cards[i])-1]++;} // To take into account the 4 inital cards
+    if (is == ME) for (int i = 0 ; i < 4 ; i++) {player->cardHand[(gameData->cards[i])-1]++;} // To take into account the 4 inital cards
     for (int i = 0 ; i < MAXOBJECTIVE ; i++) {
         player->obj[i].from = 0;
         player->obj[i].to = 0;
@@ -210,21 +213,22 @@ void initMatch(Match* match, GameData* gameData,GameBoard* gameBoard, Player* se
 }
 
 void dispPlayer(Player* player) {
+    char* colorNames[] = {"PURPLE", "WHITE", "BLUE", "YELLOW", "ORANGE", "BLACK", "RED", "GREEN", "LOCOMOTIVE"};
     printf("Player Info:\n");
-    printf("- Wagons: %d\n", player->wagonNb);
-    printf("- Cards: %d\n", player->cardNb);
+    printf("- It's: %s\n", (player->is == ME)? "Me!" : "Opponent!");
+    printf("    - Wagons: %d - Cards: %d\n", player->wagonNb, player->cardNb);
     printf("- Objectives (%d):\n", player->objNb);
     for (int i = 0 ; i < player->objNb ; i++) {
-        printf("  - From %d to %d — Score: %d\n",
+        printf("    - From %d to %d — Score: %d",
                player->obj[i].from,
                player->obj[i].to,
                player->obj[i].score);
     }
-    printf("- Hand:\n");
+    printf("\n- Hand:\n");
     for (int i = 1 ; i <= 9 ; i++) {  // From PURPLE to LOCOMOTIVE
-        printf("  - Color %d: %d\t", i, player->cardHand[i - 1]);
+        printf("    - %s (%d): %d", colorNames[i-1], i, player->cardHand[i - 1]);
     }
-    printf("\n");
+    printf("\n\n");
 }
 
 void dispGameBoard(GameBoard* board) {
@@ -261,7 +265,7 @@ void queryUserAction(MoveData* moveData, GameBoard* gameBoard, MoveResult* moveR
     Action action; 
         // scanf the action
     do {
-        printf("[Valid actions]:\nCLAIM_ROUTE = 1       \t   // Claim a route between two cities\nDRAW_BLIND_CARD       \t   // Draw a card from the deck\nDRAW_CARD             \t   // Draw a card from the visible cards\nDRAW_OBJECTIVES       \t   // Draw 3 objectives\nCHOOSE_OBJECTIVES = 5 \t   // Choose 1 to 3 objectives\n");
+        printf("[Valid actions]:\n[1] CLAIM_ROUTE       \t   // Claim a route between two cities\n[2] DRAW_BLIND_CARD       \t   // Draw a card from the deck\n[3] DRAW_CARD             \t   // Draw a card from the visible cards\n[4] DRAW_OBJECTIVES       \t   // Draw 3 objectives\n[5] CHOOSE_OBJECTIVES \t   // Choose 1 to 3 objectives\n");
         SCANF(action)
     } while ((action > 5) || (action < 1));
     moveData->action = action;
@@ -303,29 +307,42 @@ void queryUserAction(MoveData* moveData, GameBoard* gameBoard, MoveResult* moveR
     }
 }
 
-void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
+// Updates the cardNb and array accordingly (true = Remove)
+void addRemoveCard(Player* player, CardColor color, bool remove) {
+    int incr = (remove)? -1 : 1;
+    (player->cardNb) += incr;
+    if (player->is == ME) (player->cardHand[color - 1]) += incr;
+}
+
+// /!\ Call right after send/getMove to process the right union fields
+void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) { 
     int* currPlayer = &(match->currPlayer);
     Action playedAction = moveData->action;
     Player* player = (*currPlayer == ME)? SELF : OPPONENT;
+
     switch(playedAction) {
 
         case CLAIM_ROUTE:
+            if (moveResult->state != LOSING_MOVE) addRemoveCard(player,  moveData->claimRoute.color, true);
         break;
 
-        case DRAW_BLIND_CARD:
+        case DRAW_BLIND_CARD: 
+            addRemoveCard(player, moveResult->card, false);    
         break;
             
-        case DRAW_CARD:
+        case DRAW_CARD: // The condition ensures the card exists
+            if (moveResult->state != LOSING_MOVE) addRemoveCard(player, moveData->drawCard, false);    
         break;
             
         case DRAW_OBJECTIVES:
+            if (player->objNb >= MAXOBJECTIVE) printf("Objective limit reached!\n");
         break;
         
-        case CHOOSE_OBJECTIVES:
+        case CHOOSE_OBJECTIVES:;
             int initialObjNb = player->objNb;
             for (int i = 0 ; i < 3 ; i++) { 
                 if (moveData->chooseObjectives[i]) { // Choosen objectives are added
-                    player->obj[player->objNb] = moveResult->objectives[i];
+                    if (player->is == ME) player->obj[player->objNb] = moveResult->objectives[i];
                     player->objNb++;
                 }
             }
@@ -340,15 +357,10 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
     }
 }
 
-void addRemoveCard(Player* player, CardColor color, bool remove) {
-    int incr = (remove)? -1 : 1;
-    (player->cardNb) += incr;
-    (player->cardHand[color - 1]) += incr;
-}
 
 int main() ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 {
-    DEBUG_LEVEL = INTERN_DEBUG; // Needs to be in a function 
+    DEBUG_LEVEL = MESSAGE; // Needs to be in a function 
     // (Only declarations are possible outside functions; and extern vars are already declared/initialised)
     
     /*
@@ -384,8 +396,8 @@ int main() /////////////////////////////////////////////////////////////////////
     //Action vaction;                           // Holds the action we'll send
     
     InitGameBoard(vgameBoard, vgameData);
-    InitPlayer(me, vgameData);
-    InitPlayer(opps, vgameData);
+    InitPlayer(me, ME, vgameData);
+    InitPlayer(opps, OPPS, vgameData);
     initMatch(vmatch, vgameData, vgameBoard, me, opps);
     
     dispMatch(vmatch);
@@ -426,7 +438,6 @@ int main() /////////////////////////////////////////////////////////////////////
                 sendMove(vmoveData,vmoveResult);
                 updateMatch(vmatch, vmoveData, vmoveResult);
                 ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
-
                 break;
             case(OPPS):
                 getMove(vmoveData, vmoveResult);
@@ -452,6 +463,7 @@ int main() /////////////////////////////////////////////////////////////////////
 */
     //TODO : fix currState when card is LOCO, change vmoveData->drawCard = (vboardState->card)[0] to vcard = (vboardState->card)[0]; vmoveData->drawCard = vcard;, free result messages
     while ((vmoveResult->state == NORMAL_MOVE) && (nmax < 100)) {
+        printf("\n[Turn n°%d]============================================================================================================================================================\n\n\n", nmax);
         SERVERASSERT(printBoard())
 
         /*
@@ -488,6 +500,7 @@ int main() /////////////////////////////////////////////////////////////////////
                 queryUserAction(vmoveData, vgameBoard, vmoveResult);
                 sendMove(vmoveData,vmoveResult);
                 updateMatch(vmatch, vmoveData, vmoveResult);
+                dispPlayer(me);
                 ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                 //UPDATEVISIBLECARD()
                 if ((vcurrState == 2) || (vcurrState == 4)) {

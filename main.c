@@ -72,6 +72,12 @@ typedef struct {
     int cityNb;
     int roadNb;
     Road* roadArray;
+    /*
+    Road*** : 2D array of road pointers
+    Road**  : a row of the array
+    Road*   : an element (road pointer)
+    */
+    Road*** roadStruct; 
 } GameBoard;
 
 typedef struct {
@@ -171,6 +177,40 @@ void ComputeNextPlayer(MoveData* moveData, CurrState* currState, int* currPlayer
     else *currPlayer = OPPS;
 }
 
+/*
+Initializes a symmetric 2D array of road pointers for the cities.
+Unconnected cities have NULL pointers.
+*/
+void allocnInitRoadStruct(int size, GameBoard* gameBoard) {
+    
+    /*
+    Road*** : 2D array of road pointers
+    Road**  : a row of the array
+    Road*   : an element (road pointer)
+    */
+
+    Road*** matrix = malloc(size*sizeof(Road**));  // Looks like I'm finally
+                                                        // a three-star programmer... :(
+                                                        // https://wiki.c2.com/?ThreeStarProgrammer
+
+    for (int i = 0 ; i < size ; i++) {
+        matrix[i] = (Road**)malloc(size*sizeof(Road*));
+        for (int j = 0 ; j < size ; j++) {
+            matrix[i][j] = NULL; // "calloc to make pointers set to NULL is useless because it's not 
+                                // guaranteed by the standard that all-bits-zero == NULL." – Alok Singhal
+                                // https://stackoverflow.com/questions/2256220/calloc-usefulness-of-zeroing-out-memory   
+        }
+    }
+
+    for (int i = 0 ; i < gameBoard->roadNb ; i++) {
+        matrix[((gameBoard->roadArray)[i]).city1][((gameBoard->roadArray)[i]).city2] = (gameBoard->roadArray)+i;
+        matrix[((gameBoard->roadArray)[i]).city2][((gameBoard->roadArray)[i]).city1] = (gameBoard->roadArray)+i;
+    }
+
+    gameBoard->roadStruct = matrix;
+}
+
+
 void InitGameBoard(GameBoard* gameBoard, GameData* gameData) {
     gameBoard->cityNb = gameData->nbCities;
     gameBoard->roadNb = gameData->nbTracks;
@@ -185,6 +225,7 @@ void InitGameBoard(GameBoard* gameBoard, GameData* gameData) {
         ((gameBoard->roadArray)[i]).color2  = (gameData->trackData)[base + 4];
         ((gameBoard->roadArray)[i]).taken   = false;
     }
+    allocnInitRoadStruct(gameData->nbCities, gameBoard);
 }
 
 void InitPlayer(Player* player, int is, GameData* gameData) {
@@ -231,16 +272,33 @@ void dispPlayer(Player* player) {
     printf("\n\n");
 }
 
-void dispGameBoard(GameBoard* board) {
+void dispGameBoard(GameBoard* gameBoard) {
     printf("Game Board:\n");
-    printf("- Cities: %d\n", board->cityNb);
-    printf("- Roads (%d):\n", board->roadNb);
-    for (int i = 0; i < board->roadNb; i++) {
-        Road r = board->roadArray[i];
+    printf("- Cities: %d\n", gameBoard->cityNb);
+    printf("- Roads (%d):\n", gameBoard->roadNb);
+    for (int i = 0; i < gameBoard->roadNb; i++) {
+        Road r = gameBoard->roadArray[i];
         printf("  - %d <-> %d | Length: %d | Color1: %d | Color2: %d | Taken?: %s\n",
                r.city1, r.city2, r.len, r.color, r.color2, (r.taken)? "Yes!" : "Nope...");
     }
     printf("\n");
+    printf("Road Structure:\n");
+    for (int i = 0; i < gameBoard->cityNb; i++) {
+        for (int j = 0; j < gameBoard->cityNb; j++) {
+            Road* road = gameBoard->roadStruct[i][j];
+            if (road != NULL) {
+                printf("[%2d -> %2d] l:%d c:%d\t", i, j, road->len, road->color);
+                if (road->color2 != 0) {
+                    printf("/%d", road->color2); // Afficher deuxième couleur si elle existe
+                }
+                printf(" | ");
+            } 
+            else {
+                printf("[   --   ] \t\t |  ");
+            }
+        }
+        printf("\n");
+    }
 }
 
 void dispMatch(Match* match) {
@@ -517,17 +575,17 @@ int main() /////////////////////////////////////////////////////////////////////
             case(OPPS):
                 getMove(vmoveData,vmoveResult);
                 updateMatch(vmatch, vmoveData, vmoveResult);
+                ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                 dispPlayer(opps);
                 //UPDATEVISIBLECARD()
                 getBoardState((vmatch->faceUpCards));
-                ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                 if ((vcurrState == 3) || (vcurrState == 5)) {
                     getMove(vmoveData,vmoveResult);
                     updateMatch(vmatch, vmoveData, vmoveResult);
+                    ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                     dispPlayer(opps);
                     //UPDATEVISIBLECARD()
                     getBoardState((vmatch->faceUpCards));
-                    ComputeNextPlayer(vmoveData, &vcurrState, &(vmatch->currPlayer), &totalCardNb);
                 }
                 break;
             default:

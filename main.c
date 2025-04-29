@@ -380,8 +380,25 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
 
     switch(playedAction) {
 
-        case CLAIM_ROUTE:
-            if (moveResult->state != LOSING_MOVE) addRemoveCard(player,  moveData->claimRoute.color, true);
+        case CLAIM_ROUTE:;
+            //Fetching road data
+            int c1 = moveData->claimRoute.from;
+            int c2 = moveData->claimRoute.to;
+            int len = (match->board.roadStruct[c1][c2])->len;
+            //Updating Cards & Wagons
+            if (moveResult->state != LOSING_MOVE) {
+                for (int i = 0 ; i < len - moveData->claimRoute.nbLocomotives ; i++) {
+                    addRemoveCard(player,  moveData->claimRoute.color, true);
+                    (player->wagonNb)--;
+                }
+                for (int i = 0 ; i < moveData->claimRoute.nbLocomotives ; i++) {
+                    addRemoveCard(player, LOCOMOTIVE, true);
+                    (player->wagonNb)--;
+                }
+            }
+            //Reserve the road
+            (match->board.roadStruct[c1][c2])->taken = true;
+            //(match->board.roadStruct[c2][c1])->taken = true; Unecessary since it points to the same road
         break;
 
         case DRAW_BLIND_CARD: 

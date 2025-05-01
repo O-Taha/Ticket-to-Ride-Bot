@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <assert.h>
 #include <stdint.h>
+#include <limits.h>
 #include "clientAPI.h"
 #include "ticketToRide.h"       // Handles servers and gameplay aspects
                                 // Specific to T2R
@@ -65,7 +66,7 @@ typedef struct{
     int len;
     CardColor color;
     CardColor color2;
-    bool taken;
+    int takenBy;
 } Road;
 
 typedef struct {
@@ -78,6 +79,9 @@ typedef struct {
     Road*   : an element (road pointer)
     */
     Road*** roadStruct; 
+    int* d;    // Dijkstra array : shortest distance btwn src and other cities
+    int* prec; // Dijkstra array : prec[i] gives the predecessor to city i
+    int* path; // Dijkstra array : holds the computed path
 } GameBoard;
 
 typedef struct {
@@ -215,6 +219,9 @@ void InitGameBoard(GameBoard* gameBoard, GameData* gameData) {
     gameBoard->cityNb = gameData->nbCities;
     gameBoard->roadNb = gameData->nbTracks;
     gameBoard->roadArray = malloc((gameData->nbTracks) * sizeof(Road));
+    gameBoard->d = malloc((gameData->nbCities) * sizeof(int));
+    gameBoard->prec = malloc((gameData->nbCities) * sizeof(int));
+    gameBoard->path = malloc(1); // Temporary allocation to allow for later, correctly-sized reallocations
 
     for (int i = 0 ; i < gameData->nbTracks ; i++) {
         int base = i * 5;
@@ -223,7 +230,7 @@ void InitGameBoard(GameBoard* gameBoard, GameData* gameData) {
         ((gameBoard->roadArray)[i]).len     = (gameData->trackData)[base + 2];
         ((gameBoard->roadArray)[i]).color   = (gameData->trackData)[base + 3];
         ((gameBoard->roadArray)[i]).color2  = (gameData->trackData)[base + 4];
-        ((gameBoard->roadArray)[i]).taken   = false;
+        ((gameBoard->roadArray)[i]).takenBy = -1;
     }
     allocnInitRoadStruct(gameData->nbCities, gameBoard);
 }
@@ -256,18 +263,20 @@ void initMatch(Match* match, GameData* gameData,GameBoard* gameBoard, Player* se
 void dispPlayer(Player* player) {
     char* colorNames[] = {"PURPLE", "WHITE", "BLUE", "YELLOW", "ORANGE", "BLACK", "RED", "GREEN", "LOCOMOTIVE"};
     printf("Player Info:\n");
-    printf("- It's: %s\n", (player->is == ME)? "Me!" : "Opponent!");
+    printf("==== %s ====\n", (player->is == ME)? "Me!" : "Opponent!");
     printf("    - Wagons: %d - Cards: %d\n", player->wagonNb, player->cardNb);
     printf("- Objectives (%d):\n", player->objNb);
-    for (int i = 0 ; i < player->objNb ; i++) {
-        printf("    - From %d to %d — Score: %d",
-               player->obj[i].from,
-               player->obj[i].to,
-               player->obj[i].score);
-    }
-    printf("\n- Hand:\n");
-    for (int i = 1 ; i <= 9 ; i++) {  // From PURPLE to LOCOMOTIVE
-        printf("    - %s (%d): %d", colorNames[i-1], i, player->cardHand[i - 1]);
+    if (player->is == ME) {
+        for (int i = 0 ; i < player->objNb ; i++) {
+            printf("    - From %d to %d — Score: %d",
+                player->obj[i].from,
+                player->obj[i].to,
+                player->obj[i].score);
+        }
+        printf("\n- Hand:\n");
+        for (int i = 1 ; i <= 9 ; i++) {  // From PURPLE to LOCOMOTIVE
+            printf("    - %s (%d): %d", colorNames[i-1], i, player->cardHand[i - 1]);
+        }
     }
     printf("\n\n");
 }
@@ -276,15 +285,22 @@ void dispGameBoard(GameBoard* gameBoard) {
     printf("Game Board:\n");
     printf("- Cities: %d\n", gameBoard->cityNb);
     printf("- Roads (%d):\n", gameBoard->roadNb);
+    char* roadOwners[] = {"Me !", "Opponent...", "--"};
     for (int i = 0; i < gameBoard->roadNb; i++) {
         Road r = gameBoard->roadArray[i];
-        printf("  - %d <-> %d | Length: %d | Color1: %d | Color2: %d | Taken?: %s\n",
-               r.city1, r.city2, r.len, r.color, r.color2, (r.taken)? "Yes!" : "Nope...");
+        char* owner = (r.takenBy == ME || r.takenBy == OPPS)? roadOwners[r.takenBy] : roadOwners[2];
+
+        printf("  - %d <-> %d | Length: %d | Color1: %d | Color2: %d | Taken by: %s\n",
+               r.city1, r.city2, r.len, r.color, r.color2, owner);
     }
     printf("\n");
     printf("Road Structure:\n");
     for (int i = 0; i < gameBoard->cityNb; i++) {
         for (int j = 0; j < gameBoard->cityNb; j++) {
+            if (gameBoard->roadStruct == NULL) {
+                printf("Warning: roadStruct is NULL!\n");
+                continue;
+            }
             Road* road = gameBoard->roadStruct[i][j];
             if (road != NULL) {
                 printf("[%2d -> %2d] l:%d c:%d\t", i, j, road->len, road->color);
@@ -308,10 +324,7 @@ void dispMatch(Match* match) {
 
     dispGameBoard(&(match->board));
 
-    printf("\n== Me ==\n");
     dispPlayer(match->players[ME]);
-
-    printf("== Opponent Player ==\n");
     dispPlayer(match->players[OPPS]);
 }
 
@@ -397,7 +410,7 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
                 }
             }
             //Reserve the road
-            (match->board.roadStruct[c1][c2])->taken = true;
+            (match->board.roadStruct[c1][c2])->takenBy = player->is;
             //(match->board.roadStruct[c2][c1])->taken = true; Unecessary since it points to the same road
         break;
 
@@ -432,6 +445,75 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
     }
 }
 
+int shortestDistance(int* d, bool visited[], int N) {
+    int min = INT_MAX;
+    int indexMin = -1;
+
+    for (int i = 0 ; i < N ; i++) {
+        if (!visited[i] && d[i]<min) {
+            min = d[i];
+            indexMin = i;
+        }
+    }
+    return indexMin;
+}
+
+void updateDjikstra(int src, int dest, GameBoard* gameBoard) {
+    int N = gameBoard->cityNb;
+    int* d = gameBoard->d;
+    Road*** g = gameBoard->roadStruct;
+    bool visited[N];
+    int currCity = src;
+    //Init
+    for (int i = 0 ; i < N ; i++) {
+        d[i] = INT_MAX;
+        visited[i] = false;
+        gameBoard->prec[i] = -1;
+    }
+    d[src] = 0;
+
+    while (currCity != dest) {
+        currCity = shortestDistance(gameBoard->d, visited, N);
+        if (currCity == -1) break; // every city is visited
+        visited[currCity] = true;
+        for (int v = 0 ; v < N ; v++) {
+            if (!visited[v] && g[currCity][v] != NULL && g[currCity][v]->takenBy != OPPS) {
+                int roadLen = (g[currCity][v]->takenBy == ME) ? 0 : g[currCity][v]->len;
+                if (d[currCity] + roadLen < d[v]) {
+                    d[v] = d[currCity] + roadLen;
+                    gameBoard->prec[v] = currCity;
+                }
+            }
+        }
+    }
+}
+//TODO FIX NULL ROADSTRUCT AFTER CALLING DIJKSTRA AND FINISH THE WRAPPER
+
+// Displays and updates array representing the computed path
+void dispnUpdDjikstraPath(int src, int dest, GameBoard* gameBoard, bool display, int i) { 
+    if (gameBoard->prec[dest] == -1 && src != dest) {
+        printf("No data for city %d => city %d.\n", src, dest);
+        return;
+    }
+    if (src == dest) {
+        gameBoard->path[i] = src;
+        if (display) printf("city %d", src);
+        return;
+    }
+    else {
+        i--;
+        dispnUpdDjikstraPath(src, gameBoard->prec[dest], gameBoard, display, i);
+        gameBoard->path[i] = dest;
+        if (display) printf("=> city %d", dest);
+    }
+}
+
+// Wrapper for the recursive dispnUpdDjikstraPath()
+/*void updateDjikstraPath(int src, int dest, GameBoard* gameBoard) {
+    int pathLen = gameBoard->d[dest];
+    gameBoard->path = (int *)realloc(gameBoard->path, pathLen);
+    //dispnUpdDjikstraPath(src, dest, gameBoard, false, );
+}*/
 
 int main() ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 {
@@ -487,7 +569,6 @@ int main() /////////////////////////////////////////////////////////////////////
     printf("\nDID YOU RECOMPILE BEFORE DEBUG? (1/0)\n\n");
     int recompiled;
     SCANF(recompiled);
-
     if (recompiled) {
     /*
 
@@ -540,6 +621,10 @@ int main() /////////////////////////////////////////////////////////////////////
     while ((vmoveResult->state == NORMAL_MOVE) && (nmax < 100)) {
         printf("\n[Turn n°%d]============================================================================================================================================================\n\n\n", nmax);
         SERVERASSERT(printBoard())
+        dispGameBoard(vgameBoard);
+        
+        //updateDjikstra(0, 7, vgameBoard);
+        //dispnUpdDjikstraPath(0, 7, vgameBoard, true, vgameBoard->d[7]);
 
         /*
 

@@ -458,7 +458,7 @@ int shortestDistance(int* d, bool visited[], int N) {
     return indexMin;
 }
 
-void updateDjikstra(int src, int dest, GameBoard* gameBoard) {
+void computeDijkstra(int src, int dest, GameBoard* gameBoard) {
     int N = gameBoard->cityNb;
     int* d = gameBoard->d;
     Road*** g = gameBoard->roadStruct;
@@ -487,10 +487,11 @@ void updateDjikstra(int src, int dest, GameBoard* gameBoard) {
         }
     }
 }
-//TODO FIX NULL ROADSTRUCT AFTER CALLING DIJKSTRA AND FINISH THE WRAPPER
 
 // Displays and updates array representing the computed path
-void dispnUpdDjikstraPath(int src, int dest, GameBoard* gameBoard, bool display, int i) { 
+void dispnUpdDijkstraPath(int src, int dest, GameBoard* gameBoard, bool display) { 
+    /* Previous recursive version provoking a null roadstruct 
+        Inputs <- (int src, int dest, GameBoard* gameBoard, bool display, int i)
     if (gameBoard->prec[dest] == -1 && src != dest) {
         printf("No data for city %d => city %d.\n", src, dest);
         return;
@@ -502,18 +503,44 @@ void dispnUpdDjikstraPath(int src, int dest, GameBoard* gameBoard, bool display,
     }
     else {
         i--;
-        dispnUpdDjikstraPath(src, gameBoard->prec[dest], gameBoard, display, i);
+        dispnUpdDijkstraPath(src, gameBoard->prec[dest], gameBoard, display, i);
         gameBoard->path[i] = dest;
         if (display) printf("=> city %d", dest);
-    }
-}
+    }*/
 
-// Wrapper for the recursive dispnUpdDjikstraPath()
-/*void updateDjikstraPath(int src, int dest, GameBoard* gameBoard) {
-    int pathLen = gameBoard->d[dest];
-    gameBoard->path = (int *)realloc(gameBoard->path, pathLen);
-    //dispnUpdDjikstraPath(src, dest, gameBoard, false, );
-}*/
+    if (gameBoard->prec[dest] == -1 && src != dest) {
+        printf("No data for city %d => city %d.\n", src, dest);
+        return;
+    }
+    
+    int tempPath[gameBoard->cityNb];
+    int i = 0;
+    
+    while (dest != src) {
+        tempPath[i++] = dest;
+        dest = gameBoard->prec[dest];
+    }
+    
+    tempPath[i++] = src; // At this point, i = Number of cities in the path (!= path length !!!)
+    gameBoard->path = (int *)realloc(gameBoard->path, i+sizeof(int));
+
+    for (int j = 0; j < i; j++) {
+        gameBoard->path[j+1] = tempPath[i - j - 1];
+        if (display) {
+            if (j == 0) printf("city %d", gameBoard->path[j+1]);
+            else printf(" => city %d", gameBoard->path[j+1]);
+        }
+    }
+    gameBoard->path[0] = i;//Len(path[])- 1 (i.e. Number of cities) is held at its start
+    
+    printf("\n");
+}   
+
+// Wrapper for all things Dijkstra
+void updateDijkstraPath(int src, int dest, GameBoard* gameBoard) {
+    computeDijkstra(src, dest, gameBoard);
+    dispnUpdDijkstraPath(src, dest, gameBoard, true);
+}
 
 int main() ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 {
@@ -622,9 +649,9 @@ int main() /////////////////////////////////////////////////////////////////////
         printf("\n[Turn n°%d]============================================================================================================================================================\n\n\n", nmax);
         SERVERASSERT(printBoard())
         dispGameBoard(vgameBoard);
-        
-        //updateDjikstra(0, 7, vgameBoard);
-        //dispnUpdDjikstraPath(0, 7, vgameBoard, true, vgameBoard->d[7]);
+
+        updateDijkstraPath(0, 7, vgameBoard);
+        for (int i = 0 ; i <= vgameBoard->path[0] ; i++) printf("\t%d", vgameBoard->path[i]);
 
         /*
 

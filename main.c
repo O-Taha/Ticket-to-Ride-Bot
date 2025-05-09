@@ -82,6 +82,7 @@ typedef struct {
     int* d;    // Dijkstra array : shortest distance btwn src and other cities
     int* prec; // Dijkstra array : prec[i] gives the predecessor to city i
     int* path; // Dijkstra array : holds the computed path
+    Road** roadPath; // Dijkstra array : list of roads
 } GameBoard;
 
 typedef struct {
@@ -221,7 +222,8 @@ void InitGameBoard(GameBoard* gameBoard, GameData* gameData) {
     gameBoard->roadArray = malloc((gameData->nbTracks) * sizeof(Road));
     gameBoard->d = malloc((gameData->nbCities) * sizeof(int));
     gameBoard->prec = malloc((gameData->nbCities) * sizeof(int));
-    gameBoard->path = malloc(1); // Temporary allocation to allow for later, correctly-sized reallocations
+    gameBoard->path = malloc(1); // Temporary allocation to allow for later, correctly-sized, reallocations
+    gameBoard->roadPath = malloc(1); // Temporary allocation to allow for later, correctly-sized, reallocations
 
     for (int i = 0 ; i < gameData->nbTracks ; i++) {
         int base = i * 5;
@@ -305,7 +307,7 @@ void dispGameBoard(GameBoard* gameBoard) {
             if (road != NULL) {
                 printf("[%2d -> %2d] l:%d c:%d\t", i, j, road->len, road->color);
                 if (road->color2 != 0) {
-                    printf("/%d", road->color2); // Afficher deuxième couleur si elle existe
+                    printf("/%d", road->color2);
                 }
                 printf(" | ");
             } 
@@ -385,6 +387,25 @@ void addRemoveCard(Player* player, CardColor color, bool remove) {
     if (player->is == ME) (player->cardHand[color - 1]) += incr;
 }
 
+void pathToRoadPath(GameBoard* gameBoard, int* cityPath, Road** roadPath) {
+    if (roadPath == gameBoard->roadPath) roadPath = (Road**)realloc(roadPath, sizeof(Road*) * (cityPath[0]-1));
+    for (int i = 1 ; i < cityPath[0] ; i++) {
+        int from = cityPath[i];
+        int to = cityPath[i+1];
+        roadPath[i-1] = gameBoard->roadStruct[from][to];
+        printf("(%d -> %d)", roadPath[i-1]->city1, roadPath[i-1]->city2);
+    }
+}
+
+
+// /!\ OVERWRITES DIJKSTRA DATA ! Checks and removes completed objectives
+void updateObjectives(Player* player) {
+    for (Objective* obj = player->obj ; obj <= player->obj+player->objNb ; obj++) {   // Used to only like High-level languages but figuring out I can do stuff like this in C just blew me away
+        // Get the list of roads for the objectives
+        for ()
+    }
+}
+
 // /!\ Call right after send/getMove to process the right union fields
 void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) { 
     int* currPlayer = &(match->currPlayer);
@@ -412,6 +433,7 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
             //Reserve the road
             (match->board.roadStruct[c1][c2])->takenBy = player->is;
             //(match->board.roadStruct[c2][c1])->taken = true; Unecessary since it points to the same road
+            updateObjectives(Player *player)
         break;
 
         case DRAW_BLIND_CARD: 
@@ -652,6 +674,7 @@ int main() /////////////////////////////////////////////////////////////////////
 
         updateDijkstraPath(0, 7, vgameBoard);
         for (int i = 0 ; i <= vgameBoard->path[0] ; i++) printf("\t%d", vgameBoard->path[i]);
+        pathToRoadPath(vgameBoard, vgameBoard->path, vgameBoard->roadPath);
 
         /*
 

@@ -388,7 +388,10 @@ void addRemoveCard(Player* player, CardColor color, bool remove) {
 }
 
 void pathToRoadPath(GameBoard* gameBoard, int* cityPath, Road** roadPath) {
-    if (roadPath == gameBoard->roadPath) roadPath = (Road**)realloc(roadPath, sizeof(Road*) * (cityPath[0]-1));
+    if (roadPath == gameBoard->roadPath) {
+        gameBoard->roadPath = (Road**)realloc(gameBoard->roadPath, sizeof(Road*) * (cityPath[0]-1));
+        roadPath = gameBoard->roadPath;
+    }
     for (int i = 1 ; i < cityPath[0] ; i++) {
         int from = cityPath[i];
         int to = cityPath[i+1];
@@ -397,14 +400,14 @@ void pathToRoadPath(GameBoard* gameBoard, int* cityPath, Road** roadPath) {
     }
 }
 
-
+/*
 // /!\ OVERWRITES DIJKSTRA DATA ! Checks and removes completed objectives
 void updateObjectives(Player* player) {
     for (Objective* obj = player->obj ; obj <= player->obj+player->objNb ; obj++) {   // Used to only like High-level languages but figuring out I can do stuff like this in C just blew me away
         // Get the list of roads for the objectives
         for ()
     }
-}
+}*/
 
 // /!\ Call right after send/getMove to process the right union fields
 void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) { 
@@ -433,7 +436,7 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
             //Reserve the road
             (match->board.roadStruct[c1][c2])->takenBy = player->is;
             //(match->board.roadStruct[c2][c1])->taken = true; Unecessary since it points to the same road
-            updateObjectives(Player *player)
+            //updateObjectives(Player *player);
         break;
 
         case DRAW_BLIND_CARD: 
@@ -480,9 +483,9 @@ int shortestDistance(int* d, bool visited[], int N) {
     return indexMin;
 }
 
-void computeDijkstra(int src, int dest, GameBoard* gameBoard) {
+void computeDijkstra(int src, int dest, GameBoard* gameBoard, int* d, int* prec) {
     int N = gameBoard->cityNb;
-    int* d = gameBoard->d;
+    // int* d = gameBoard->d; Function is now generalised
     Road*** g = gameBoard->roadStruct;
     bool visited[N];
     int currCity = src;
@@ -510,8 +513,8 @@ void computeDijkstra(int src, int dest, GameBoard* gameBoard) {
     }
 }
 
-// Displays and updates array representing the computed path
-void dispnUpdDijkstraPath(int src, int dest, GameBoard* gameBoard, bool display) { 
+// Displays and updates the computed path array
+void dispnUpdDijkstraPath(int src, int dest, GameBoard* gameBoard, int* prec, int* path, bool display) { 
     /* Previous recursive version provoking a null roadstruct 
         Inputs <- (int src, int dest, GameBoard* gameBoard, bool display, int i)
     if (gameBoard->prec[dest] == -1 && src != dest) {
@@ -530,7 +533,7 @@ void dispnUpdDijkstraPath(int src, int dest, GameBoard* gameBoard, bool display)
         if (display) printf("=> city %d", dest);
     }*/
 
-    if (gameBoard->prec[dest] == -1 && src != dest) {
+    if (prec[dest] == -1 && src != dest) {
         printf("No data for city %d => city %d.\n", src, dest);
         return;
     }
@@ -540,28 +543,30 @@ void dispnUpdDijkstraPath(int src, int dest, GameBoard* gameBoard, bool display)
     
     while (dest != src) {
         tempPath[i++] = dest;
-        dest = gameBoard->prec[dest];
+        dest = prec[dest];
     }
     
     tempPath[i++] = src; // At this point, i = Number of cities in the path (!= path length !!!)
-    gameBoard->path = (int *)realloc(gameBoard->path, i+sizeof(int));
-
+    if (path == gameBoard->path) {
+        gameBoard->path = (int *)realloc(gameBoard->path, sizeof(int) * (i+1));
+        path = gameBoard->path;
+    }
     for (int j = 0; j < i; j++) {
-        gameBoard->path[j+1] = tempPath[i - j - 1];
+        path[j+1] = tempPath[i - j - 1];
         if (display) {
-            if (j == 0) printf("city %d", gameBoard->path[j+1]);
-            else printf(" => city %d", gameBoard->path[j+1]);
+            if (j == 0) printf("city %d", path[j+1]);
+            else printf(" => city %d", path[j+1]);
         }
     }
-    gameBoard->path[0] = i;//Len(path[])- 1 (i.e. Number of cities) is held at its start
+    path[0] = i;//Len(path[])- 1 (i.e. Number of cities) is held at its start
     
-    printf("\n");
+    if (display) printf("\n");
 }   
 
-// Wrapper for all things Dijkstra
-void updateDijkstraPath(int src, int dest, GameBoard* gameBoard) {
-    computeDijkstra(src, dest, gameBoard);
-    dispnUpdDijkstraPath(src, dest, gameBoard, true);
+// Wrapper for all things Dijkstra : expects either VALID static/allocated arrays or will REALLOCATE gameBoard ones
+void getDijkstraPath(int src, int dest, GameBoard* gameBoard, int* d, int* prec, int* path) {
+    computeDijkstra(src, dest, gameBoard, d, prec);
+    dispnUpdDijkstraPath(src, dest, gameBoard, prec, path, true);
 }
 
 int main() ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -672,7 +677,7 @@ int main() /////////////////////////////////////////////////////////////////////
         SERVERASSERT(printBoard())
         dispGameBoard(vgameBoard);
 
-        updateDijkstraPath(0, 7, vgameBoard);
+        getDijkstraPath(0, 7, vgameBoard, vgameBoard->d, vgameBoard->prec, vgameBoard->path);
         for (int i = 0 ; i <= vgameBoard->path[0] ; i++) printf("\t%d", vgameBoard->path[i]);
         pathToRoadPath(vgameBoard, vgameBoard->path, vgameBoard->roadPath);
 

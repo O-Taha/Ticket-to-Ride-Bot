@@ -1,4 +1,4 @@
-SRC= ticketToRide.c clientAPI.c main.c dijkstra.c match.c turn_proc.c
+SRC= ticketToRide.c clientAPI.c main.c dijkstra.c match.c
 OBJ= $(SRC:%.c=bin/%.o) 
 COMPILE = gcc -Wall -Iheaders -I../tickettorideapi -Og -g -c $< -o $@
 

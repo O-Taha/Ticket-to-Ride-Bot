@@ -63,7 +63,9 @@ typedef struct {
     // Can't be filled for OPPS (Garbage data) ; index = color
     CardColor cardHand[9];
     // Can't be filled for OPPS (Garbage data)
-    Objective obj[MAXOBJECTIVE];       
+    Objective obj[MAXOBJECTIVE];     
+    int remainingCards; // Remaining cards to draw
+    int remainingObj;   // Remaining objectives to draw
 } Player;
 
 typedef struct {

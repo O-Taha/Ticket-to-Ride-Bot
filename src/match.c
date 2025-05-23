@@ -1,5 +1,6 @@
 #include "headers/match.h"
 #include "headers/dijkstra.h"
+#include "headers/macros.h"
 #include "headers/ticketToRide.h"
 
 
@@ -160,7 +161,7 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
                 if (claimable) break;
             }
 
-            if (!claimable) {
+            if (!claimable && player->remainingCards > 0) {
                 bool available = false; // Tells us if a desired face-up card is available 
                 // Get the list of roads for the objective
                 for (Objective* obj = player->obj ; obj < player->obj+player->objNb ; obj++) {
@@ -190,7 +191,7 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
                     free(roadPath);
                     if (available) break;
                 }
-                if (!available) {
+                if (!available && player->remainingCards > 0) {
                     moveData->action = DRAW_BLIND_CARD;
                     *actionProc = DRAW_BLIND;
                 }
@@ -198,12 +199,13 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
         break;
 
         case DRAW_OBJ:
-            moveData->action = CHOOSE_OBJECTIVES;
-            moveData->chooseObjectives[0] = true;
-            moveData->chooseObjectives[1] = false;
-            moveData->chooseObjectives[2] = false;
-            printf("Action Data = [%d %d %d]\n", (moveData->chooseObjectives[0])? 1: 0,(moveData->chooseObjectives[1])? 1: 0,(moveData->chooseObjectives[2])? 1: 0);
-
+            if (player->remainingObj > 0) {
+                moveData->action = CHOOSE_OBJECTIVES;
+                moveData->chooseObjectives[0] = true;
+                moveData->chooseObjectives[1] = false;
+                moveData->chooseObjectives[2] = false;
+                printf("Action Data = [%d %d %d]\n", (moveData->chooseObjectives[0])? 1: 0,(moveData->chooseObjectives[1])? 1: 0,(moveData->chooseObjectives[2])? 1: 0);
+            }
             *actionProc = CHECK_PATHS;
         break;
 
@@ -371,6 +373,8 @@ void InitPlayer(Player* player, int is, GameData* gameData) {
         player->obj[i].to = -1;
         player->obj[i].score = -1;
     }
+    player->remainingCards = MAXCARDS;
+    player->remainingObj   = MAXOBJECTIVE;
 }
 
 void initMatch(Match* match, GameData* gameData,GameBoard* gameBoard, Player* self, Player* opponent) {
@@ -458,6 +462,7 @@ void dispMatch(Match* match) {
 void addRemoveCard(Player* player, CardColor color, bool remove) {
     int incr = (remove)? -1 : 1;
     (player->cardNb) += incr;
+    (player->remainingCards)--;
     if (player->is == ME) (player->cardHand[color - 1]) += incr;
 }
 
@@ -543,6 +548,7 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
                 if (moveData->chooseObjectives[i]) { // Choosen objectives are added
                     if (player->is == ME) player->obj[player->objNb] = moveResult->objectives[i];
                     player->objNb++;
+                    player->remainingObj--;
                 }
             }
             if (initialObjNb == player->objNb) printf("ILLEGAL MOVE");

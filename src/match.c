@@ -95,9 +95,19 @@ CardColor getMaxColor(CardColor hand[9]) {
     return maxColor;
 }
 
+// A.K.A lastResort()
+void claimAnyRoad(Match* match, GameBoard* gameBoard, MoveData* moveData, ActionProc* actionProc) {
+    Player* player = SELF;
+    for (Road* road = gameBoard->roadArray ;  road < gameBoard->roadArray + gameBoard->roadNb ; road++) {
+        claimRoad(road, player, moveData, actionProc);
+    }
+}
+
 bool claimRoad(Road* road, Player* player, MoveData* moveData, ActionProc* actionProc) {
     if (road->takenBy == -1) {
-        CardColor color = (road->color == LOCOMOTIVE)? getMaxColor(player->cardHand) : road->color;
+        CardColor color = (road->color == LOCOMOTIVE)? getMaxColor(player->cardHand) : road->color; // All these local variables could've
+                                                                                                        // been passed as parameters to avoid
+                                                                                                        // recalculating them
         int len = road->len;
         int availableCards = player->cardHand[color-1];
         int locoNb = player->cardHand[LOCOMOTIVE-1];
@@ -163,7 +173,7 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
                 pathToRoadPath(gameBoard, path, roadPath);
 
                 // Checks and claims any road if possible
-                for (Road** road = roadPath ; (road < roadPath+path[0]-1) && (!(claimable = claimRoad(*road, player, moveData, actionProc))); road++) {} // Went from 2 loops and a dozen if statements to a single (unreadable) for loop :)
+                for (Road** road = roadPath ; (road < roadPath+path[0]-1) && (!(claimable = claimRoad(*road, player, moveData, actionProc))) ; road++) {} // Went from 2 loops and a dozen if statements to a single (unreadable) for loop :)
                 free(path);
                 free(roadPath);
                 if (claimable) break;
@@ -210,6 +220,7 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
                     moveData->action = DRAW_BLIND_CARD;
                     *actionProc = DRAW_BLIND;
                 }
+                else claimAnyRoad(match, gameBoard, moveData, actionProc); // As a last resort...
             }
         break;
 
@@ -577,20 +588,4 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
     }
 }
 
-// A.K.A lastResort()
-// void claimAnyRoad(Match* match, GameBoard* gameBoard, MoveData* moveData) {
-//     Player* player = SELF;
-//     int locoNb = player->cardHand[LOCOMOTIVE-1];
-//     for (Road* road = gameBoard->roadArray ;  road < gameBoard->roadArray + gameBoard->roadNb ; road++) {
-//         if (road->takenBy == -1) {
-//             int deficit = road->len - availableCards;
-//             int neededLocos = (deficit > 0)? deficit : 0;
-//             if (locoNb < neededLocos) continue;     
-//             moveData->action = CLAIM_ROUTE;
-//             moveData->claimRoute.from           = road-> city1;
-//             moveData->claimRoute.to             = road-> city2;
-//             moveData->claimRoute.color          = (road->color == LOCOMOTIVE)? getMaxColor(player->cardHand) : road-> color;
-//             moveData->claimRoute.nbLocomotives  = neededLocos;
-//         }
-//     }
-// }
+

@@ -7,7 +7,6 @@
 #include "headers/clientAPI.h"
 #include "headers/ticketToRide.h"       // Handles servers and gameplay aspects
                                         // Specific to T2R
-#include "headers/dijkstra.h"
 #include "headers/macros.h"
 #include "headers/match.h"
 
@@ -49,7 +48,7 @@ int main() /////////////////////////////////////////////////////////////////////
 
 */
 
-    char vgameSettings[100] = "TRAINING DO_NOTHING timeout=1000 seed=101 map=small"; 
+    char vgameSettings[100] = "TRAINING PLAY_RANDOM timeout=1000 seed=0 map=USA"; 
     GameData* vgameData = malloc(sizeof(GameData));
     
     SERVERASSERT(connectToCGS("82.29.170.160", 15001, "TAHAlgorithm"))//https://cgs.valentin-lelievre.com/
@@ -191,7 +190,7 @@ int main() /////////////////////////////////////////////////////////////////////
                     getMove(vmoveData,vmoveResult);
                     FREE(vmoveResult->message)
                     FREE(vmoveResult->opponentMessage)
-                    
+
                     updateMatch(vmatch, vmoveData, vmoveResult);
 
                     computeNextPlayer(vmatch, vmoveData, &(vmatch->currState), &(vmatch->currPlayer), &totalCardNb);

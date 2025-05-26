@@ -95,14 +95,6 @@ CardColor getMaxColor(CardColor hand[9]) {
     return maxColor;
 }
 
-// A.K.A lastResort()
-void claimAnyRoad(Match* match, GameBoard* gameBoard, MoveData* moveData, ActionProc* actionProc) {
-    Player* player = SELF;
-    for (Road* road = gameBoard->roadArray ;  road < gameBoard->roadArray + gameBoard->roadNb ; road++) {
-        claimRoad(road, player, moveData, actionProc);
-    }
-}
-
 bool claimRoad(Road* road, Player* player, MoveData* moveData, ActionProc* actionProc) {
     if (road->takenBy == -1) {
         CardColor color = (road->color == LOCOMOTIVE)? getMaxColor(player->cardHand) : road->color; // All these local variables could've
@@ -126,6 +118,14 @@ bool claimRoad(Road* road, Player* player, MoveData* moveData, ActionProc* actio
         }
     }
     return false;
+}
+
+// A.K.A lastResort()
+void claimAnyRoad(Match* match, GameBoard* gameBoard, MoveData* moveData, ActionProc* actionProc) {
+    Player* player = SELF;
+    for (Road* road = gameBoard->roadArray ;  road < gameBoard->roadArray + gameBoard->roadNb ; road++) {
+        if (claimRoad(road, player, moveData, actionProc)) return;
+    }
 }
 
 /* Outputs the processed action and ensures moveData is filled accordingly 

@@ -140,7 +140,7 @@ int main() /////////////////////////////////////////////////////////////////////
     while ((vmoveResult->state == NORMAL_MOVE) && (turn < 200)) {
         printf("\n[Turn n°%d]============================================================================================================================================================\n\n\n", turn);
         SERVERASSERT(printBoard())
-        dispGameBoard(vgameBoard);
+        //dispGameBoard(vgameBoard);
         dispPlayer(me);
         dispPlayer(opps);
 

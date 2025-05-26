@@ -157,19 +157,24 @@ int main() /////////////////////////////////////////////////////////////////////
         switch(vmatch->currPlayer) {
             case(ME):
                 computeNextMove(vmatch, vmoveData, &vactionProc, vgameBoard);
+                
                 sendMove(vmoveData,vmoveResult);
                 FREE(vmoveResult->message)
                 FREE(vmoveResult->opponentMessage)
+
                 updateMatch(vmatch, vmoveData, vmoveResult);
-                //dispPlayer(me);
+
                 computeNextPlayer(vmatch, vmoveData, &(vmatch->currState), &(vmatch->currPlayer), &totalCardNb);
+                
                 if (((vmatch->currState) == 2) || ((vmatch->currState) == 4)) {
                     computeNextMove(vmatch, vmoveData, &vactionProc, vgameBoard);
+                    
                     sendMove(vmoveData,vmoveResult);
                     FREE(vmoveResult->message)
                     FREE(vmoveResult->opponentMessage)
+
                     updateMatch(vmatch, vmoveData, vmoveResult);
-                    //dispPlayer(me);
+
                     computeNextPlayer(vmatch, vmoveData, &(vmatch->currState), &(vmatch->currPlayer), &totalCardNb);
                 }
                 break;
@@ -178,16 +183,18 @@ int main() /////////////////////////////////////////////////////////////////////
                 getMove(vmoveData,vmoveResult);
                 FREE(vmoveResult->message)
                 FREE(vmoveResult->opponentMessage)
+
                 updateMatch(vmatch, vmoveData, vmoveResult);
+
                 computeNextPlayer(vmatch, vmoveData, &(vmatch->currState), &(vmatch->currPlayer), &totalCardNb);
-                //dispPlayer(opps);
                 if (((vmatch->currState) == 3) || ((vmatch->currState) == 5)) {
                     getMove(vmoveData,vmoveResult);
                     FREE(vmoveResult->message)
                     FREE(vmoveResult->opponentMessage)
+                    
                     updateMatch(vmatch, vmoveData, vmoveResult);
+
                     computeNextPlayer(vmatch, vmoveData, &(vmatch->currState), &(vmatch->currPlayer), &totalCardNb);
-                    //dispPlayer(opps);
                 }
                 break;
             default:

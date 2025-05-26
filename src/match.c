@@ -95,9 +95,33 @@ CardColor getMaxColor(CardColor hand[9]) {
     return maxColor;
 }
 
+bool claimRoad(Road* road, Player* player, MoveData* moveData, ActionProc* actionProc) {
+    if (road->takenBy == -1) {
+        CardColor color = (road->color == LOCOMOTIVE)? getMaxColor(player->cardHand) : road->color;
+        int len = road->len;
+        int availableCards = player->cardHand[color-1];
+        int locoNb = player->cardHand[LOCOMOTIVE-1];
+
+        int deficit = len - availableCards;
+        int neededLocos = (deficit > 0) ? deficit : 0;
+
+        if (locoNb >= neededLocos){
+            moveData->action = CLAIM_ROUTE;
+            moveData->claimRoute.from          = road->city1;
+            moveData->claimRoute.to            = road->city2;
+            moveData->claimRoute.color         = color;
+            moveData->claimRoute.nbLocomotives = neededLocos;
+            *actionProc = CLAIM_ROAD;
+            return true;
+        }
+    }
+    return false;
+}
+
 /* Outputs the processed action and ensures moveData is filled accordingly 
 (e.g. Both actionProc will be CLAIM_ROAD and moveData CLAIM_ROUTE at the end of the func i.e. Mealy machine) */
 void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, GameBoard* gameBoard) {
+    // POV: https://youtube.com/shorts/HBmJeqltW8U?si=G2uiKtzYx37yU6ag
     Player* player = SELF;
     int d[gameBoard->cityNb];
     int prec[gameBoard->cityNb];
@@ -115,66 +139,56 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
         break;*/
         
         case CHECK_PATHS:
-            if ((initialActionProc == DRAW || initialActionProc == DRAW_BLIND) && (((match->currState) == 2) || ((match->currState) == 4))) { // "a `draw card` or `draw blind card` must be followed by a `draw card` or `draw blind card`"
+            // "a `draw card` or `draw blind card` must be followed by a `draw card` or `draw blind card`"
+            if ((initialActionProc == DRAW || initialActionProc == DRAW_BLIND) && (((match->currState) == 2) || ((match->currState) == 4))) {
                 moveData->action = DRAW_BLIND_CARD;
                 *actionProc = DRAW_BLIND;
                 break;
             }
-
             if (player->objNb == 0) {
                 *actionProc = DRAW_OBJ;
                 moveData->action = DRAW_OBJECTIVES;
                 break;
             }
+
             // We check all our objectives
             // if we have enough for a road, we stop checking and claim it
             bool claimable = false;
-            int locoNb = player->cardHand[LOCOMOTIVE-1];
             for (Objective* obj = player->obj ; obj < player->obj+player->objNb ; obj++) {
                 claimable = false;
+
                 int* path = NULL; //Size is unknown, the function will reallocate path : /!\ Don't forget to free 
                 getDijkstraPath(obj->from, obj->to, gameBoard, d, prec, &path);
                 Road** roadPath = (Road**)malloc(sizeof(Road*) * (path[0]-1));
                 pathToRoadPath(gameBoard, path, roadPath);
-                // Check if any road is claimable
-                for (Road** road = roadPath ; road < roadPath+path[0]-1 ; road++) {
-                    if ((*road)->takenBy == -1) {
-                        int availableCards = ((*road)->color == LOCOMOTIVE)? player->cardHand[getMaxColor(player->cardHand) - 1] : player->cardHand[((*road)->color)-1];
-                        if ((*road)->len <= (availableCards + locoNb)) {
-                            // Computes neeeded locomotives to reach the length
-                            int deficit = (*road)->len - availableCards;
-                            int neededLocos = (deficit > 0)? deficit : 0;
-                            if (locoNb < neededLocos) continue;                   
-                            claimable = true;
-                            moveData->action = CLAIM_ROUTE;
-                            moveData->claimRoute.from           = (*road)-> city1;
-                            moveData->claimRoute.to             = (*road)-> city2;
-                            moveData->claimRoute.color          = ((*road)->color == LOCOMOTIVE)? getMaxColor(player->cardHand) : (*road)-> color;
-                            moveData->claimRoute.nbLocomotives  = neededLocos;
-                            *actionProc = CLAIM_ROAD;
-                            break;
-                        }
-                    }
-                }
+
+                // Checks and claims any road if possible
+                for (Road** road = roadPath ; (road < roadPath+path[0]-1) && (!(claimable = claimRoad(*road, player, moveData, actionProc))); road++) {} // Went from 2 loops and a dozen if statements to a single (unreadable) for loop :)
                 free(path);
                 free(roadPath);
                 if (claimable) break;
             }
 
             if (!claimable && player->remainingCards > 0) {
+                int locoNb = player->cardHand[LOCOMOTIVE-1];
                 bool available = false; // Tells us if a desired face-up card is available 
+
                 // Get the list of roads for the objective
                 for (Objective* obj = player->obj ; obj < player->obj+player->objNb ; obj++) {
+
                     int* path = NULL; //Size is unknown, the function will reallocate path : /!\ Don't forget to free 
                     getDijkstraPath(obj->from, obj->to, gameBoard, d, prec, &path);
                     Road** roadPath = (Road**)malloc(sizeof(Road*) * (path[0]-1));
                     pathToRoadPath(gameBoard, path, roadPath);
+
                     // Check if any road has available face-up cards
                     for (Road** road = roadPath ; road < roadPath+path[0]-1 ; road++) {
                         if ((*road)->takenBy == -1) {
                             int availableCards = player->cardHand[((*road)->color)-1];
+
                             if ((*road)->len > (availableCards + locoNb)) {    
-                                for (CardColor* card = match->faceUpCards->card ; card < match->faceUpCards->card + 5 ; card++) {                  
+                                for (CardColor* card = match->faceUpCards->card ; card < match->faceUpCards->card + 5 ; card++) {  
+                                    // Scans for face-up cards                
                                     if ((*card) == (*road)->color) {
                                         available = true;
                                         moveData->action = DRAW_CARD;
@@ -185,6 +199,7 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
                                 }
                                 if (available) break;
                             }
+                            
                         }
                     }
                     free(path);
@@ -467,7 +482,7 @@ void addRemoveCard(Player* player, CardColor color, bool remove) {
 }
 
 // Checks and removes completed objectives
-void updateObjectives(Player* player, GameBoard* gameBoard) {
+void updateObjectives(Player* player, GameBoard* gameBoard) { // Didn't read the part of the PDF about the length of completed objectives being 0 in time, oh well...
     if (player->is == ME) {
         for (Objective* obj = player->obj ; obj < player->obj+player->objNb ; obj++) {   // Used to only like High-level languages but figuring out I can do stuff like this in C just blew me away
             bool achieved = true;
@@ -561,3 +576,21 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
  
     }
 }
+
+// A.K.A lastResort()
+// void claimAnyRoad(Match* match, GameBoard* gameBoard, MoveData* moveData) {
+//     Player* player = SELF;
+//     int locoNb = player->cardHand[LOCOMOTIVE-1];
+//     for (Road* road = gameBoard->roadArray ;  road < gameBoard->roadArray + gameBoard->roadNb ; road++) {
+//         if (road->takenBy == -1) {
+//             int deficit = road->len - availableCards;
+//             int neededLocos = (deficit > 0)? deficit : 0;
+//             if (locoNb < neededLocos) continue;     
+//             moveData->action = CLAIM_ROUTE;
+//             moveData->claimRoute.from           = road-> city1;
+//             moveData->claimRoute.to             = road-> city2;
+//             moveData->claimRoute.color          = (road->color == LOCOMOTIVE)? getMaxColor(player->cardHand) : road-> color;
+//             moveData->claimRoute.nbLocomotives  = neededLocos;
+//         }
+//     }
+// }

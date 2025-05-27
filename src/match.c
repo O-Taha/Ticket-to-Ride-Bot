@@ -253,7 +253,8 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
             *actionProc = START;
         break;
     }
-    printf("ACTIONPROC = %d\nACTION = %d\n", *actionProc, moveData->action);
+    char* actionNames[11] = {"CLAIM_ROUTE", "DRAW_BLIND_CARD", "DRAW_CARD", "DRAW_OBJECTIVES", "CHOOSE_OBJECTIVES", "START", "DRAW_OBJ", "CHECK_PATHS", "CLAIM_ROAD", "DRAW", "DRAW_BLIND"};
+    printf("\nACTION = %s\nACTIONPROC = %s\n", (moveData->action == -1)? "INVALID!?" : actionNames[moveData->action-1], actionNames[*actionProc+5]);
 }
 
 void queryUserAction(MoveData* moveData, GameBoard* gameBoard, MoveResult* moveResult) {

@@ -136,36 +136,27 @@ int main() /////////////////////////////////////////////////////////////////////
 
 */
     computeNextMove(vmatch, vmoveData, &vactionProc, vgameBoard);
-    //TODO : fix currState when card is LOCO, change vmoveData->drawCard = (vboardState->card)[0] to vcard = (vboardState->card)[0]; vmoveData->drawCard = vcard;, free result messages
-    while ((vmoveResult->state == NORMAL_MOVE) && (turn < 200)) {
-        printf("\n[Turn n°%d]============================================================================================================================================================\n\n\n", turn);
-        SERVERASSERT(printBoard())
-        //dispGameBoard(vgameBoard);
-        dispPlayer(me);
-        dispPlayer(opps);
+
+    //do {
+    
+        while ((vmoveResult->state == NORMAL_MOVE) && (turn < 200)) {
+            printf("\n[Turn n°%d]============================================================================================================================================================\n\n\n", turn);
+            SERVERASSERT(printBoard())
+            //dispGameBoard(vgameBoard);
+            dispPlayer(me);
+            dispPlayer(opps);
 
 
-        /*
+            /*
 
-▄▖  ▗ ▘            ▌       ▘    
-▌▌▛▘▜▘▌▛▌▛▌  █▌▚▘▛▘▛▌▀▌▛▌▛▌▌▛▌▛▌
-▛▌▙▖▐▖▌▙▌▌▌  ▙▖▞▖▙▖▌▌█▌▌▌▙▌▌▌▌▙▌
-                         ▄▌   ▄▌
+    ▄▖  ▗ ▘            ▌       ▘    
+    ▌▌▛▘▜▘▌▛▌▛▌  █▌▚▘▛▘▛▌▀▌▛▌▛▌▌▛▌▛▌
+    ▛▌▙▖▐▖▌▙▌▌▌  ▙▖▞▖▙▖▌▌█▌▌▌▙▌▌▌▌▙▌
+                            ▄▌   ▄▌
 
-*/
-        switch(vmatch->currPlayer) {
-            case(ME):
-                computeNextMove(vmatch, vmoveData, &vactionProc, vgameBoard);
-                
-                sendMove(vmoveData,vmoveResult);
-                FREE(vmoveResult->message)
-                FREE(vmoveResult->opponentMessage)
-
-                updateMatch(vmatch, vmoveData, vmoveResult);
-
-                computeNextPlayer(vmatch, vmoveData, &(vmatch->currState), &(vmatch->currPlayer), &totalCardNb);
-                
-                if (((vmatch->currState) == 2) || ((vmatch->currState) == 4)) {
+    */
+            switch(vmatch->currPlayer) {
+                case(ME):
                     computeNextMove(vmatch, vmoveData, &vactionProc, vgameBoard);
                     
                     sendMove(vmoveData,vmoveResult);
@@ -175,18 +166,21 @@ int main() /////////////////////////////////////////////////////////////////////
                     updateMatch(vmatch, vmoveData, vmoveResult);
 
                     computeNextPlayer(vmatch, vmoveData, &(vmatch->currState), &(vmatch->currPlayer), &totalCardNb);
-                }
-                break;
+                    
+                    if (((vmatch->currState) == 2) || ((vmatch->currState) == 4)) {
+                        computeNextMove(vmatch, vmoveData, &vactionProc, vgameBoard);
+                        
+                        sendMove(vmoveData,vmoveResult);
+                        FREE(vmoveResult->message)
+                        FREE(vmoveResult->opponentMessage)
 
-            case(OPPS):
-                getMove(vmoveData,vmoveResult);
-                FREE(vmoveResult->message)
-                FREE(vmoveResult->opponentMessage)
+                        updateMatch(vmatch, vmoveData, vmoveResult);
 
-                updateMatch(vmatch, vmoveData, vmoveResult);
+                        computeNextPlayer(vmatch, vmoveData, &(vmatch->currState), &(vmatch->currPlayer), &totalCardNb);
+                    }
+                    break;
 
-                computeNextPlayer(vmatch, vmoveData, &(vmatch->currState), &(vmatch->currPlayer), &totalCardNb);
-                if (((vmatch->currState) == 3) || ((vmatch->currState) == 5)) {
+                case(OPPS):
                     getMove(vmoveData,vmoveResult);
                     FREE(vmoveResult->message)
                     FREE(vmoveResult->opponentMessage)
@@ -194,15 +188,24 @@ int main() /////////////////////////////////////////////////////////////////////
                     updateMatch(vmatch, vmoveData, vmoveResult);
 
                     computeNextPlayer(vmatch, vmoveData, &(vmatch->currState), &(vmatch->currPlayer), &totalCardNb);
-                }
-                break;
-            default:
-                printf("Invalid current player!");
-                break;
+                    if (((vmatch->currState) == 3) || ((vmatch->currState) == 5)) {
+                        getMove(vmoveData,vmoveResult);
+                        FREE(vmoveResult->message)
+                        FREE(vmoveResult->opponentMessage)
+
+                        updateMatch(vmatch, vmoveData, vmoveResult);
+
+                        computeNextPlayer(vmatch, vmoveData, &(vmatch->currState), &(vmatch->currPlayer), &totalCardNb);
+                    }
+                    break;
+                default:
+                    printf("Invalid current player!");
+                    break;
+            }
+            turn++;
         }
-        turn++;
-    }
-}
+    //}while ();
+} // <-- if (recompiled) bracket
     SERVERASSERT(quitGame())
     //system("sensible-browser https://www.youtube.com/watch?v=blpOQ8SiUQU");
 

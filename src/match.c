@@ -165,7 +165,6 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
             // if we have enough for a road, we stop checking and claim it
             bool claimable = false;
             for (Objective* obj = player->obj ; obj < player->obj+player->objNb ; obj++) {
-                claimable = false;
 
                 int* path = NULL; //Size is unknown, the function will reallocate path : /!\ Don't forget to free 
                 getDijkstraPath(obj->from, obj->to, gameBoard, d, prec, &path);
@@ -194,15 +193,15 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
                     // Check if any road has available face-up cards
                     for (Road** road = roadPath ; road < roadPath+path[0]-1 ; road++) {
                         if ((*road)->takenBy == -1) {
-                            int availableCards = player->cardHand[((*road)->color)-1];
-
+                            CardColor color = ((*road)->color == LOCOMOTIVE)? getMaxColor(player->cardHand) : (*road)->color;
+                            int availableCards = player->cardHand[color-1];
                             if ((*road)->len > (availableCards + locoNb)) {    
                                 for (CardColor* card = match->faceUpCards->card ; card < match->faceUpCards->card + 5 ; card++) {  
                                     // Scans for face-up cards                
-                                    if ((*card) == (*road)->color) {
+                                    if ((*card) == color) {
                                         available = true;
                                         moveData->action = DRAW_CARD;
-                                        moveData->drawCard = (*road)->color;
+                                        moveData->drawCard = color;
                                         *actionProc = DRAW;
                                         break;
                                     }
@@ -216,12 +215,13 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
                     free(roadPath);
                     if (available) break;
                 }
+                
                 if (!available && player->remainingCards > 0) {
                     moveData->action = DRAW_BLIND_CARD;
                     *actionProc = DRAW_BLIND;
                 }
-                else claimAnyRoad(match, gameBoard, moveData, actionProc); // As a last resort...
             }
+            else claimAnyRoad(match, gameBoard, moveData, actionProc); // As a last resort...
         break;
 
         case DRAW_OBJ:

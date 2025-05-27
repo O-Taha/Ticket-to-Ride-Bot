@@ -493,11 +493,31 @@ void addRemoveCard(Player* player, CardColor color, bool remove) {
     if (player->is == ME) (player->cardHand[color - 1]) += incr;
 }
 
+void removeEmptyObjectives(Player* player, int initialObjNb) {
+    for (Objective* obj = player->obj ; obj < player->obj+initialObjNb ; obj++) {
+        if (obj->score == -1) { // Necessarily means it's an empty objective
+            // Scan until we find the next valid objective
+            Objective* cursor = obj;
+            while (cursor->score == -1 && cursor < player->obj+initialObjNb) {cursor++;}
+            // If we reached the end without encountering a valid objective, we're done
+            if (cursor >= player->obj+initialObjNb) return;
+            // Put its values in the empty one
+            *obj = *cursor;
+            // Empty it
+            cursor->from = -1;
+            cursor->to = -1;
+            cursor->score = -1;
+        }
+    }
+}
+
 // Checks and removes completed objectives
 void updateObjectives(Player* player, GameBoard* gameBoard) { // Didn't read the part of the PDF about the length of completed objectives being 0 in time, oh well...
     if (player->is == ME) {
-        for (Objective* obj = player->obj ; obj < player->obj+player->objNb ; obj++) {   // Used to only like High-level languages but figuring out I can do stuff like this in C just blew me away
-            bool achieved = true;
+        int initialObjNb = player->objNb; // So we don't change loop boundaries during interations
+        for (Objective* obj = player->obj ; obj < player->obj+initialObjNb ; obj++) {   // Used to only like High-level languages but figuring out I can do stuff like this in C just blew me away
+            bool done = true;
+
             // Get the list of roads for the objective
             int d[gameBoard->cityNb];
             int prec[gameBoard->cityNb];
@@ -505,24 +525,28 @@ void updateObjectives(Player* player, GameBoard* gameBoard) { // Didn't read the
             getDijkstraPath(obj->from, obj->to, gameBoard, d, prec, &path);
             Road** roadPath = (Road**)malloc(sizeof(Road*) * (path[0]-1));
             pathToRoadPath(gameBoard, path, roadPath);
+
             // Check if roads are taken
             for (Road** road = roadPath ; road < roadPath+path[0]-1 ; road++) {
-                if ((*road)->takenBy != player->is) {
-                    achieved = false;
-                    break; // If the road isn't taken, or is, by the opponent, the objective isn't achieved
+                if ((*road)->takenBy == -1) { //If any road is not taken yet, the objective is kept (until it's not doable anymore)
+                    done = false;
+                    break; // If the road isn't taken, we're not done with this path
                 }
             }
             free(path);
             free(roadPath);
 
-            if (achieved) {
+            if (done) { // If done stays true after the loop, all its roads are either taken by me or the opponent
+                        // either way, we get rid of this objective since nothing can be done anymore and **a new one should be picked**
                 obj->from = -1;
                 obj->to = -1;
                 obj->score = -1;
                 player->objNb--;
             }
-
         }
+
+        // Clean-up of the empty ({-1, -1, -1}) objectives in-between real ones
+        removeEmptyObjectives(player, initialObjNb);
     }
 }
 

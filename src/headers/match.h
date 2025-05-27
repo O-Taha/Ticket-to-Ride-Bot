@@ -103,6 +103,7 @@ void dispGameBoard(GameBoard* gameBoard);
 void dispMatch(Match* match);
 // Updates the cardNb and array accordingly (true = Remove)
 void addRemoveCard(Player* player, CardColor color, bool remove);
+void removeEmptyObjectives(Player* player, int initialObjNb);
 // Checks and removes completed objectives
 void updateObjectives(Player* player, GameBoard* gameBoard);
 // /!\ Call right after send/getMove to process the right union fields

@@ -110,6 +110,5 @@ void pathToRoadPath(GameBoard* gameBoard, int* cityPath, Road** roadPath) {
         int from = cityPath[i];
         int to = cityPath[i+1];
         roadPath[i-1] = gameBoard->roadStruct[from][to];
-        //printf("(%d -> %d)", roadPath[i-1]->city1, roadPath[i-1]->city2);
     }
 }

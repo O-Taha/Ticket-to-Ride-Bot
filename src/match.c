@@ -523,18 +523,23 @@ void updateObjectives(Player* player, GameBoard* gameBoard) { // Didn't read the
             int prec[gameBoard->cityNb];
             int* path = NULL; //Size is unknown, the function will reallocate path : /!\ Don't forget to free 
             getDijkstraPath(obj->from, obj->to, gameBoard, d, prec, &path);
-            Road** roadPath = (Road**)malloc(sizeof(Road*) * (path[0]-1));
-            pathToRoadPath(gameBoard, path, roadPath);
 
-            // Check if roads are taken
-            for (Road** road = roadPath ; road < roadPath+path[0]-1 ; road++) {
-                if ((*road)->takenBy == -1) { //If any road is not taken yet, the objective is kept (until it's not doable anymore)
-                    done = false;
-                    break; // If the road isn't taken, we're not done with this path
+            if (prec[obj->to] != -1) { // If a path is still available/unblocked
+                Road** roadPath = (Road**)malloc(sizeof(Road*) * (path[0]-1));
+                pathToRoadPath(gameBoard, path, roadPath);
+
+                // Check if roads are taken
+                for (Road** road = roadPath ; road < roadPath+path[0]-1 ; road++) {
+                    if ((*road)->takenBy == -1) { //If any road is not taken yet, the objective is kept (until it's not doable anymore)
+                        done = false;
+                        break; // If the road isn't taken, we're not done with this path
+                    }
                 }
+                free(roadPath);
             }
+            // else done = true; Unecessary as it's true by default
+
             free(path);
-            free(roadPath);
 
             if (done) { // If done stays true after the loop, all its roads are either taken by me or the opponent
                         // either way, we get rid of this objective since nothing can be done anymore and **a new one should be picked**

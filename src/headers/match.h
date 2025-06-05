@@ -84,7 +84,7 @@ void computeNextPlayer(Match* match, MoveData* moveData, CurrState* currState, i
 (e.g. Both actionProc will be CLAIM_ROAD and moveData CLAIM_ROUTE at the end of the func i.e. Mealy machine) */
 CardColor getMaxColor(CardColor hand[9]);
 bool claimRoad(Road* road, Player* player, MoveData* moveData, ActionProc* actionProc);
-void claimAnyRoad(Match* match, GameBoard* gameBoard, MoveData* moveData, ActionProc* actionProc);
+bool claimAnyRoad(Match* match, GameBoard* gameBoard, MoveData* moveData, ActionProc* actionProc);
 void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, GameBoard* gameBoard);
 void queryUserAction(MoveData* moveData, GameBoard* gameBoard, MoveResult* moveResult);
 

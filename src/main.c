@@ -48,7 +48,7 @@ int main() /////////////////////////////////////////////////////////////////////
 
 */
 
-    char vgameSettings[100] = "TRAINING PLAY_RANDOM timeout=1000 seed=0 map=USA"; 
+    char vgameSettings[100] = "TRAINING NICE_BOT timeout=1000 map=USA"; 
     GameData* vgameData = malloc(sizeof(GameData));
     
     SERVERASSERT(connectToCGS("82.29.170.160", 15001, "TAHAlgorithm"))//https://cgs.valentin-lelievre.com/
@@ -107,8 +107,8 @@ int main() /////////////////////////////////////////////////////////////////////
 
                 vmoveData->action = CHOOSE_OBJECTIVES; 
                 vmoveData->chooseObjectives[0] = true;
-                vmoveData->chooseObjectives[1] = false;
-                vmoveData->chooseObjectives[2] = true;
+                vmoveData->chooseObjectives[1] = true;
+                vmoveData->chooseObjectives[2] = false;
                 sendMove(vmoveData,vmoveResult);
                 updateMatch(vmatch, vmoveData, vmoveResult);
                 computeNextPlayer(vmatch, vmoveData, &(vmatch->currState), &(vmatch->currPlayer), &totalCardNb);
@@ -205,7 +205,7 @@ int main() /////////////////////////////////////////////////////////////////////
             turn++;
         }
     //}while ();
-    if (vmoveResult->state == WINNING_MOVE) system("sensible-browser https://www.youtube.com/watch?v=blpOQ8SiUQU");
+    //if (vmoveResult->state == WINNING_MOVE) system("sensible-browser https://www.youtube.com/watch?v=blpOQ8SiUQU"); Doesn't work...
 } // <-- if (recompiled) bracket
 
     SERVERASSERT(quitGame())

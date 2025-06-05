@@ -121,11 +121,12 @@ bool claimRoad(Road* road, Player* player, MoveData* moveData, ActionProc* actio
 }
 
 // A.K.A lastResort()
-void claimAnyRoad(Match* match, GameBoard* gameBoard, MoveData* moveData, ActionProc* actionProc) {
+bool claimAnyRoad(Match* match, GameBoard* gameBoard, MoveData* moveData, ActionProc* actionProc) {
     Player* player = SELF;
     for (Road* road = gameBoard->roadArray ;  road < gameBoard->roadArray + gameBoard->roadNb ; road++) {
-        if (claimRoad(road, player, moveData, actionProc)) return;
+        if (claimRoad(road, player, moveData, actionProc)) return true;
     }
+    return false;
 }
 
 /* Outputs the processed action and ensures moveData is filled accordingly 
@@ -160,7 +161,6 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
                 moveData->action = DRAW_OBJECTIVES;
                 break;
             }
-
             // We check all our objectives
             // if we have enough for a road, we stop checking and claim it
             bool claimable = false;
@@ -228,7 +228,7 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
             if (player->remainingObj > 0) {
                 moveData->action = CHOOSE_OBJECTIVES;
                 moveData->chooseObjectives[0] = true;
-                moveData->chooseObjectives[1] = false;
+                moveData->chooseObjectives[1] = true;
                 moveData->chooseObjectives[2] = false;
                 printf("Action Data = [%d %d %d]\n", (moveData->chooseObjectives[0])? 1: 0,(moveData->chooseObjectives[1])? 1: 0,(moveData->chooseObjectives[2])? 1: 0);
             }

@@ -178,7 +178,7 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
                 if (claimable) break;
             }
 
-            if (!claimable && player->remainingCards > 0) {
+            if (!claimable) {
                 int locoNb = player->cardHand[LOCOMOTIVE-1];
                 bool available = false; // Tells us if a desired face-up card is available 
 
@@ -216,7 +216,7 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
                     if (available) break;
                 }
                 
-                if (!available && player->remainingCards > 0) {
+                if (!available) {
                     moveData->action = DRAW_BLIND_CARD;
                     *actionProc = DRAW_BLIND;
                 }
@@ -572,11 +572,11 @@ void updateMatch(Match* match, MoveData* moveData, MoveResult* moveResult) {
             if (moveResult->state != LOSING_MOVE) {
                 for (int i = 0 ; i < len - moveData->claimRoute.nbLocomotives ; i++) {
                     addRemoveCard(player,  moveData->claimRoute.color, true);
-                    (player->wagonNb)--;
+                    (player->wagonNb)-= len;
                 }
                 for (int i = 0 ; i < moveData->claimRoute.nbLocomotives ; i++) {
                     addRemoveCard(player, LOCOMOTIVE, true);
-                    (player->wagonNb)--;
+                    (player->wagonNb)-= len;
                 }
             }
             //Reserve the road

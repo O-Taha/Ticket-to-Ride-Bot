@@ -36,7 +36,7 @@ extern DebugLevel DEBUG_LEVEL; // Tells the compiler a variable was defined else
 
 int main() ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 {
-    DEBUG_LEVEL = MESSAGE; // Needs to be in a function 
+    DEBUG_LEVEL = DEBUG; // Needs to be in a function 
     // (Only declarations are possible outside functions; and extern vars are already declared/initialised)
     
     /*
@@ -205,9 +205,10 @@ int main() /////////////////////////////////////////////////////////////////////
             turn++;
         }
     //}while ();
+    if (vmoveResult->state == WINNING_MOVE) system("sensible-browser https://www.youtube.com/watch?v=blpOQ8SiUQU");
 } // <-- if (recompiled) bracket
+
     SERVERASSERT(quitGame())
-    //system("sensible-browser https://www.youtube.com/watch?v=blpOQ8SiUQU");
 
 
     /*=============== Freeing memory ===============*/

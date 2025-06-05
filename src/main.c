@@ -71,18 +71,19 @@ int main() /////////////////////////////////////////////////////////////////////
     Match* vmatch = malloc(sizeof(Match));
     ActionProc vactionProc = -1;
     
+    
+    MoveData* vmoveData = malloc(sizeof(MoveData));
+    MoveResult* vmoveResult = malloc(sizeof(MoveResult));
+    
+    uint8_t totalCardNb = 110;
+    uint8_t turn = 0; // To avoid infinite loops and reach quitGame()
+
     InitGameBoard(vgameBoard, vgameData);
     InitPlayer(me, ME, vgameData);
     InitPlayer(opps, OPPS, vgameData);
     initMatch(vmatch, vgameData, vgameBoard, me, opps);
     
     dispMatch(vmatch);
-    
-    MoveData* vmoveData = malloc(sizeof(MoveData));
-    MoveResult* vmoveResult = malloc(sizeof(MoveResult));
-
-    uint8_t totalCardNb = 110;
-    uint8_t turn = 0; // To avoid infinite loops and reach quitGame()
     
     printf("\nDID YOU RECOMPILE BEFORE DEBUG? (1/0)\n\n");
     int recompiled;
@@ -135,9 +136,9 @@ int main() /////////////////////////////////////////////////////////////////////
                  ▌ 
 
 */
+    //for (int matchNb = 0 ; matchNb < 3 ; matchNb++){
     computeNextMove(vmatch, vmoveData, &vactionProc, vgameBoard);
 
-    //do {
     
         while ((vmoveResult->state == NORMAL_MOVE) && (turn < 200)) {
             printf("\n[Turn n°%d]============================================================================================================================================================\n\n\n", turn);
@@ -204,11 +205,21 @@ int main() /////////////////////////////////////////////////////////////////////
             }
             turn++;
         }
-    //}while ();
+/*        SERVERASSERT(quitGame())
+        SERVERASSERT(connectToCGS("82.29.170.160", 15001, "TAHAlgorithm"))//https://cgs.valentin-lelievre.com/
+        //Tactical All-Aboard Handling Algorithm (TAHA)
+        SERVERASSERT(sendGameSettings(vgameSettings, vgameData))
+        InitGameBoard(vgameBoard, vgameData);
+        InitPlayer(me, ME, vgameData);
+        InitPlayer(opps, OPPS, vgameData);
+        initMatch(vmatch, vgameData, vgameBoard, me, opps);
+        
+        dispMatch(vmatch);
+        vmoveResult->state = NORMAL_MOVE;
+    }*/
     //if (vmoveResult->state == WINNING_MOVE) system("sensible-browser https://www.youtube.com/watch?v=blpOQ8SiUQU"); Doesn't work...
 } // <-- if (recompiled) bracket
 
-    SERVERASSERT(quitGame())
 
 
     /*=============== Freeing memory ===============*/

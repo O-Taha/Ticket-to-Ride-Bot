@@ -107,7 +107,7 @@ bool claimRoad(Road* road, Player* player, MoveData* moveData, ActionProc* actio
         int deficit = len - availableCards;
         int neededLocos = (deficit > 0) ? deficit : 0;
 
-        if (locoNb >= neededLocos){
+        if (locoNb >= neededLocos && player->wagonNb >= len){
             moveData->action = CLAIM_ROUTE;
             moveData->claimRoute.from          = road->city1;
             moveData->claimRoute.to            = road->city2;
@@ -124,7 +124,13 @@ bool claimRoad(Road* road, Player* player, MoveData* moveData, ActionProc* actio
 bool claimAnyRoad(Match* match, GameBoard* gameBoard, MoveData* moveData, ActionProc* actionProc) {
     Player* player = SELF;
     for (Road* road = gameBoard->roadArray ;  road < gameBoard->roadArray + gameBoard->roadNb ; road++) {
+        if (road->len >= 3){
+            if (claimRoad(road, player, moveData, actionProc)) return true;
+        }
+    }
+    for (Road* road = gameBoard->roadArray ;  road < gameBoard->roadArray + gameBoard->roadNb ; road++) {
         if (claimRoad(road, player, moveData, actionProc)) return true;
+
     }
     return false;
 }
@@ -179,49 +185,51 @@ void computeNextMove(Match* match, MoveData* moveData, ActionProc* actionProc, G
             }
 
             if (!claimable) {
-                int locoNb = player->cardHand[LOCOMOTIVE-1];
-                bool available = false; // Tells us if a desired face-up card is available 
+                if (!claimAnyRoad(match, gameBoard, moveData, actionProc)){// As a last resort...
 
-                // Get the list of roads for the objective
-                for (Objective* obj = player->obj ; obj < player->obj+player->objNb ; obj++) {
+                    int locoNb = player->cardHand[LOCOMOTIVE-1];
+                    bool available = false; // Tells us if a desired face-up card is available 
 
-                    int* path = NULL; //Size is unknown, the function will reallocate path : /!\ Don't forget to free 
-                    getDijkstraPath(obj->from, obj->to, gameBoard, d, prec, &path);
-                    Road** roadPath = (Road**)malloc(sizeof(Road*) * (path[0]-1));
-                    pathToRoadPath(gameBoard, path, roadPath);
+                    // Get the list of roads for the objective
+                    for (Objective* obj = player->obj ; obj < player->obj+player->objNb ; obj++) {
 
-                    // Check if any road has available face-up cards
-                    for (Road** road = roadPath ; road < roadPath+path[0]-1 ; road++) {
-                        if ((*road)->takenBy == -1) {
-                            CardColor color = ((*road)->color == LOCOMOTIVE)? getMaxColor(player->cardHand) : (*road)->color;
-                            int availableCards = player->cardHand[color-1];
-                            if ((*road)->len > (availableCards + locoNb)) {    
-                                for (CardColor* card = match->faceUpCards->card ; card < match->faceUpCards->card + 5 ; card++) {  
-                                    // Scans for face-up cards                
-                                    if ((*card) == color) {
-                                        available = true;
-                                        moveData->action = DRAW_CARD;
-                                        moveData->drawCard = color;
-                                        *actionProc = DRAW;
-                                        break;
+                        int* path = NULL; //Size is unknown, the function will reallocate path : /!\ Don't forget to free 
+                        getDijkstraPath(obj->from, obj->to, gameBoard, d, prec, &path);
+                        Road** roadPath = (Road**)malloc(sizeof(Road*) * (path[0]-1));
+                        pathToRoadPath(gameBoard, path, roadPath);
+
+                        // Check if any road has available face-up cards
+                        for (Road** road = roadPath ; road < roadPath+path[0]-1 ; road++) {
+                            if ((*road)->takenBy == -1) {
+                                CardColor color = ((*road)->color == LOCOMOTIVE)? getMaxColor(player->cardHand) : (*road)->color;
+                                int availableCards = player->cardHand[color-1];
+                                if ((*road)->len > (availableCards + locoNb)) {    
+                                    for (CardColor* card = match->faceUpCards->card ; card < match->faceUpCards->card + 5 ; card++) {  
+                                        // Scans for face-up cards                
+                                        if ((*card) == color) {
+                                            available = true;
+                                            moveData->action = DRAW_CARD;
+                                            moveData->drawCard = color;
+                                            *actionProc = DRAW;
+                                            break;
+                                        }
                                     }
+                                    if (available) break;
                                 }
-                                if (available) break;
+                                
                             }
-                            
                         }
+                        free(path);
+                        free(roadPath);
+                        if (available) break;
                     }
-                    free(path);
-                    free(roadPath);
-                    if (available) break;
-                }
-                
-                if (!available) {
-                    moveData->action = DRAW_BLIND_CARD;
-                    *actionProc = DRAW_BLIND;
-                }
+                    
+                    if (!available) {
+                        moveData->action = DRAW_BLIND_CARD;
+                        *actionProc = DRAW_BLIND;
+                    }
             }
-            else claimAnyRoad(match, gameBoard, moveData, actionProc); // As a last resort...
+            }
         break;
 
         case DRAW_OBJ:
